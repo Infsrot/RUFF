@@ -64,6 +64,31 @@
     ['ZB', 5, 'O', 1, 'ZB_Stack_Amber', 'LT-B1A', 'lamp', 'GATE_B', 'Zone B stack light amber'],
     ['ZB', 5, 'O', 2, 'ZB_Stack_Green', 'LT-B1G', 'lamp', 'GATE_B', 'Zone B stack light green']
   ];
+  // round 6: plain short names for everything a player reads. Drawing tags (PX-201 and so on) and PLC tags stay as they were.
+  const NAMES = {
+    'PX-101': 'Load sensor 1', 'PX-102': 'Load sensor 2', 'PX-103': 'Load sensor 3', 'PX-104': 'Load sensor 4',
+    'PB-101': 'Left start button', 'PB-102': 'Right start button', 'LC-101': 'Light curtain',
+    'PX-111': 'Table stop sensor', 'PX-112': 'Pin in sensor', 'PX-113': 'Pin out sensor', 'PX-201': 'Weld nest sensor', 'PX-301': 'ST3 pallet sensor',
+    'SW-A1': 'Gate A switch', 'DS-A1': 'Disconnect A', 'PS-A1': 'Air switch A', 'SR-A': 'Safety relay A',
+    'SOL-111': 'Pin valve', 'M-111': 'Table motor', 'SOL-301': 'ST3 stop valve', 'LT-101': 'Load lamp',
+    'LT-A1R': 'Zone A red light', 'LT-A1A': 'Zone A amber light', 'LT-A1G': 'Zone A green light',
+    'PE-351': 'Conveyor eye', 'OL-351': 'Conveyor overload', 'M-351': 'Conveyor motor',
+    'PX-401': 'Pallet leg sensor 1', 'PX-402': 'Pallet leg sensor 2', 'PX-403': 'Pallet leg sensor 3', 'PX-404': 'Pallet leg sensor 4',
+    'PX-405': 'ST4 pallet sensor', 'PX-406': 'Body sensor', 'PX-407': 'Clamp closed sensor', 'PX-408': 'Clamp open sensor',
+    'PX-411': 'Arm 6 bolt sensor', 'PX-412': 'Arm 7 bolt sensor', 'LS-421': 'Feeder 1 level', 'LS-422': 'Feeder 2 level',
+    'SW-B1': 'Gate B switch', 'DS-B1': 'Disconnect B', 'PS-B1': 'Air switch B', 'SR-B': 'Safety relay B',
+    'PE-501': 'Test pad eye', 'RX-502': 'Test pass radio', 'SOL-401': 'ST4 stop valve', 'SOL-402': 'Clamp valve',
+    'SOL-421': 'Bolt feed valve 1', 'SOL-422': 'Bolt feed valve 2', 'M-451': 'Body conveyor motor', 'SOL-451': 'Body stop valve',
+    'TX-501': 'Test start radio', 'TX-502': 'Release radio', 'LT-B1R': 'Zone B red light', 'LT-B1A': 'Zone B amber light', 'LT-B1G': 'Zone B green light',
+    'RD-01': 'Robot dog', 'ZA_IO': 'I/O box A', 'ZB_IO': 'I/O box B', 'BF1': 'Bolt feeder 1', 'BF2': 'Bolt feeder 2'
+  };
+  // the seven arms, numbered down the line: welders, the leg lifter, the two leg placers, the two bolters
+  const ROBOT_NAMES = { R1: 'Robot arm 1', R2: 'Robot arm 2', G1: 'Robot arm 3', G2: 'Robot arm 4', G3: 'Robot arm 5', B1: 'Robot arm 6', B2: 'Robot arm 7' };
+  const NM_RE = new RegExp('(^|[^\\w.:-])(' + Object.keys(NAMES).sort((a, b) => b.length - a.length).map(k => k.replace(/[-]/g, '\\-')).join('|') + ')(?![\\w-])', 'g');
+  const RB_RE = /(^|[^\w.:-])(R1|R2|G1|G2|G3|B1|B2)(?![\w:-]|\.\w)/g;
+  // plain names in a line of text: "Clean PX-201" reads "Clean Weld nest sensor", "G1 fault" reads "Robot arm 3 fault"
+  DOG.nm = t => t == null ? t : String(t).replace(NM_RE, (m, a, k) => a + NAMES[k]).replace(RB_RE, (m, a, k) => a + ROBOT_NAMES[k]);
+  DOG.NAMES = NAMES; DOG.ROBOT_NAMES = ROBOT_NAMES;
   const DROPS = {
     ZA: { name: 'ZA_IO', box: 'ZA_IO', desc: 'Zone A remote I/O drop (turntable, weld, transfer, conveyor)', zone: 'A' },
     ZB: { name: 'ZB_IO', box: 'ZB_IO', desc: 'Zone B remote I/O drop (marriage, bolt feed, test pad)', zone: 'B' }

@@ -31,7 +31,8 @@
   }
   function save() { try { const t = P.serialize(plc.prog); if (t === P.serialize(STOCK)) localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, t); } catch (e) { /* storage off */ } }
   function snapshot() { undo.push(P.serialize(plc.prog)); if (undo.length > 40) undo.shift(); }
-  function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3200); }
+  const nm = x => (DOG.nm ? DOG.nm(x) : x); // round 6: plain names for devices and robots in anything a player reads
+  function toast(msg) { const t = $('toast'); t.textContent = nm(msg); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3200); }
 
   function boot(opts) {
     opts = opts || {};
@@ -48,10 +49,11 @@
   function frame(now) {
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
     if (!paused) {
+      // the sim follows the screen: each frame runs all the time that passed, cut into equal steps of 50 ms or less,
+      // so dogs and arms move every frame instead of hopping 20 times a second
       acc += dt * speed;
-      let n = 0;
-      while (acc >= 0.05 && n < 40) { Line.step(w, plc, 0.05); game.step(0.05); acc -= 0.05; n++; }
-      if (n >= 40) acc = 0;
+      const n = Math.min(50, Math.ceil(acc / 0.05 - 1e-9));
+      if (n > 0) { const h = Math.min(0.05, acc / n); for (let i = 0; i < n; i++) { Line.step(w, plc, h); game.step(h); } acc = Math.max(0, acc - n * h); if (acc > 0.05) acc = 0; }
     }
     if (DOG.Scene && DOG.Scene.ok) DOG.Scene.frame(paused ? 0 : dt * speed, dt, w, plc);
     if (now - uiAt > 200) { uiAt = now; refresh(); }
@@ -116,10 +118,10 @@
     [['lAr', 'ZA_Stack_Red'], ['lAa', 'ZA_Stack_Amber'], ['lAg', 'ZA_Stack_Green'], ['lBr', 'ZB_Stack_Red'], ['lBa', 'ZB_Stack_Amber'], ['lBg', 'ZB_Stack_Green']].forEach(([id, t]) => $(id).classList.toggle('on', !!o[t]));
     $('cBuilt').textContent = w.counters.built;
     const t = w.tech;
-    $('cTech').innerHTML = 'Nic <b>' + esc(t.act ? t.act.label + ' ' + Math.ceil(t.busy) + 's' : t.path.length ? 'walking to ' + spotName(t.dest) : 'at ' + spotName(t.spot)) + '</b>';
+    $('cTech').innerHTML = 'Nic <b>' + esc(nm(t.act ? t.act.label + ' ' + Math.ceil(t.busy) + 's' : t.path.length ? 'walking to ' + spotName(t.dest) : 'at ' + spotName(t.spot))) + '</b>';
     $('forcedBar').classList.toggle('on', Object.keys(plc.forces).length > 0);
   }
-  const SPOT_NAMES = { BENCH: 'the bench', PANEL: 'the main panel', ST1: 'ST1 load side', LOTO_A: 'zone A LOTO point', GATE_A: 'zone A gate', ZA_IO: 'the ZA_IO box', IN_A: 'inside zone A', ST2: 'the weld nest (inside A)', ST3: 'the ST3 stop (inside A)', PE: 'PE-351 on the conveyor', ZB_IO: 'the ZB_IO box', LOTO_B: 'zone B LOTO point', GATE_B: 'zone B gate', IN_B: 'inside zone B', ST4: 'the marriage nest (inside B)', ST5: 'the ST5 test pad', BF: 'the bolt feeders' };
+  const SPOT_NAMES = { BENCH: 'the bench', PANEL: 'the main panel', ST1: 'ST1 load side', LOTO_A: 'zone A LOTO point', GATE_A: 'zone A gate', ZA_IO: 'I/O box A', IN_A: 'inside zone A', ST2: 'the weld nest (inside A)', ST3: 'the ST3 stop (inside A)', PE: 'the conveyor eye', ZB_IO: 'I/O box B', LOTO_B: 'zone B LOTO point', GATE_B: 'zone B gate', IN_B: 'inside zone B', ST4: 'the marriage nest (inside B)', ST5: 'the ST5 test pad', BF: 'the bolt feeders' };
   const spotName = s => SPOT_NAMES[s] || s || '...';
 
   // ---------- step text from the program ----------
@@ -143,26 +145,27 @@
       <div class="card"><h4>Stations</h4><div class="grid2" id="hSt"></div></div>
       <div class="card"><h4>Robots</h4><div class="grid2" id="hRob"></div></div>
       <div class="card"><h4>Line</h4><div class="grid2" id="hLine"></div></div>
-      <p class="help">START puts the line in auto, but both zones need power first (disconnects on, gates shut). RESET clears alarms and robot faults once whatever caused them is fixed. HOLD DOG parks RD-01 after its current move so you can get at the load nest.</p>`;
+      <p class="help">START puts the line in auto, but both zones need power first (disconnects on, gates shut). RESET clears alarms and robot faults once whatever caused them is fixed. HOLD DOG parks the robot dog after its current move so you can get at the load nest.</p>`;
     $('hStart').onclick = () => Line.press(w, plc, 'HMI_Start');
     $('hStop').onclick = () => Line.press(w, plc, 'HMI_Stop');
     $('hReset').onclick = () => Line.press(w, plc, 'HMI_Reset');
     $('hHold').onclick = () => { plc.v.HMI_DogHold = plc.v.HMI_DogHold ? 0 : 1; };
   };
   const ROB_ST = { idle: 'Home', run: 'Busy', ret: 'Going home', done: 'Done', fault: 'FAULT' };
+  const DOG_ST = { arm: 'Loading', do: 'Busy', idle: 'Charging', press: 'Pressing start', stow: 'Stowing arm', wait: 'Waiting', wake: 'Waking up', walk: 'Walking', held: 'Held' };
   live.hmi = () => {
     if (!$('hSt')) return;
     $('hHold').setAttribute('aria-pressed', !!plc.v.HMI_DogHold);
     $('hHold').textContent = plc.v.HMI_DogHold ? 'RELEASE DOG' : 'HOLD DOG';
     const fo = game.firstOut;
-    $('hBanner').innerHTML = fo ? `<div class="banner"><b>${esc(fo.station)}</b> ${esc(fo.text)}${fo.step != null ? ' <span class="muted">(step ' + fo.step + ')</span>' : ''}${fo.robot ? '<br><span class="small">' + esc(fo.robot) + '</span>' : ''}</div>` : '';
+    $('hBanner').innerHTML = fo ? `<div class="banner"><b>${esc(fo.station)}</b> ${esc(nm(fo.text))}${fo.step != null ? ' <span class="muted">(step ' + fo.step + ')</span>' : ''}${fo.robot ? '<br><span class="small">' + esc(nm(fo.robot)) + '</span>' : ''}</div>` : '';
     $('hSt').innerHTML = DOG.Diag.stations(plc).map(st => {
       const step = plc.get(st.tag), flt = stationAlarm(st.pre), run = plc.get(st.pre + '_Run');
       const cls = flt ? 'flt' : !plc.v.Line_Auto ? 'off' : step ? 'run' : 'wait';
       return `<div class="tile ${cls}"><b>${esc(st.prog)}</b> <span class="muted">step ${step}</span><span class="s">${esc(stepInfo(st, step))}${run === 0 && plc.v.Line_Auto && !flt ? ' (not allowed to run)' : ''}</span></div>`;
-    }).join('') + `<div class="tile ${plc.v.ALM_CV_PE || plc.v.ALM_CV_OL ? 'flt' : w.out.CV_Run ? 'run' : 'off'}"><b>CV_Conveyor</b><span class="s">${w.out.CV_Run ? 'Running' : 'Stopped'}. PE-351 ${plc.get('CV_PE_Mid') ? 'blocked' : 'clear'}</span></div>`;
-    $('hRob').innerHTML = Object.values(w.rob).map(r => `<div class="tile ${r.st === 'fault' ? 'flt' : r.st === 'idle' ? 'wait' : 'run'}"><b>${r.id}</b> ${ROB_ST[r.st] || r.st}${r.st === 'done' && r.hold ? ' (holding)' : ''}${r.prog ? ' <span class="muted">prog ' + r.prog + '</span>' : ''}<span class="s">${esc(r.msg || DOG.DESC[r.id].t)}</span></div>`).join('') +
-      `<div class="tile ${plc.v.HMI_DogHold ? 'wait' : 'run'}"><b>RD-01</b> ${esc(w.dog.state)}<span class="s">${esc(w.dog.waitMsg || (plc.v.HMI_DogHold ? 'held from the HMI' : 'working'))}. Battery ${Math.round(w.dog.battery)}%</span></div>`;
+    }).join('') + `<div class="tile ${plc.v.ALM_CV_PE || plc.v.ALM_CV_OL ? 'flt' : w.out.CV_Run ? 'run' : 'off'}"><b>CV_Conveyor</b><span class="s">${w.out.CV_Run ? 'Running' : 'Stopped'}. Conveyor eye ${plc.get('CV_PE_Mid') ? 'blocked' : 'clear'}</span></div>`;
+    $('hRob').innerHTML = Object.values(w.rob).map(r => `<div class="tile ${r.st === 'fault' ? 'flt' : r.st === 'idle' ? 'wait' : 'run'}"><b>${esc(nm(r.id))}</b> ${ROB_ST[r.st] || r.st}${r.st === 'done' && r.hold ? ' (holding)' : ''}${r.prog ? ' <span class="muted">prog ' + r.prog + '</span>' : ''}<span class="s">${esc(nm(r.msg || DOG.DESC[r.id].t))}</span></div>`).join('') +
+      `<div class="tile ${plc.v.HMI_DogHold ? 'wait' : 'run'}"><b>Robot dog</b> ${esc(DOG_ST[w.dog.state] || w.dog.state)}<span class="s">${esc(nm(w.dog.waitMsg) || (plc.v.HMI_DogHold ? 'held from the HMI' : 'working'))}. Battery ${Math.round(w.dog.battery)}%</span></div>`;
     const Z = w.zones, zt = z => `Zone ${z}: ${Line.zonePower(w, z) ? 'power on' : 'NO POWER'}, gate ${Z[z].gate ? 'shut' : 'OPEN'}, disconnect ${Z[z].disc ? 'on' : 'OFF'}, air ${Math.round(Z[z].airP)} psi${Z[z].lock ? ', LOCKED' : ''}`;
     $('hLine').innerHTML = `<div class="tile"><b>Mode</b><span class="s">${plc.v.Line_Auto ? 'Auto' : 'Stopped'}${plc.v.Any_Alarm ? ', alarm active' : ''}</span></div><div class="tile"><b>Dogs built</b><span class="s">${w.counters.built} in ${fmtT(w.t)}</span></div><div class="tile ${Line.zonePower(w, 'A') ? '' : 'flt'}"><span class="s">${zt('A')}</span></div><div class="tile ${Line.zonePower(w, 'B') ? '' : 'flt'}"><span class="s">${zt('B')}</span></div>`;
   };
@@ -177,9 +180,9 @@
   live.alm = () => {
     if (!$('aAct')) return;
     const act = Object.values(game.active).sort((a, b) => a.t - b.t);
-    $('aAct').innerHTML = act.length ? `<table><tr><th>Time</th><th>Area</th><th>Message</th><th>Step</th><th></th></tr>${act.map(a => `<tr class="act${a.ack ? ' ack' : ''}${game.firstOut === a ? ' first' : ''}"><td>${fmtT(a.t)}</td><td>${esc(a.station)}</td><td>${esc(a.text)}${a.robot ? '<br><span class="small">' + esc(a.robot) + '</span>' : ''}</td><td>${a.step == null ? '' : a.step}</td><td><button class="btn small" data-seq="${esc(a.station)}">Sequence</button></td></tr>`).join('')}</table>` : '<p class="muted">No active alarms.</p>';
+    $('aAct').innerHTML = act.length ? `<table><tr><th>Time</th><th>Area</th><th>Message</th><th>Step</th><th></th></tr>${act.map(a => `<tr class="act${a.ack ? ' ack' : ''}${game.firstOut === a ? ' first' : ''}"><td>${fmtT(a.t)}</td><td>${esc(a.station)}</td><td>${esc(nm(a.text))}${a.robot ? '<br><span class="small">' + esc(nm(a.robot)) + '</span>' : ''}</td><td>${a.step == null ? '' : a.step}</td><td><button class="btn small" data-seq="${esc(a.station)}">Sequence</button></td></tr>`).join('')}</table>` : '<p class="muted">No active alarms.</p>';
     const h = game.alarmLog.slice(-40).reverse();
-    $('aHist').innerHTML = h.length ? `<table><tr><th>On</th><th>Off</th><th>Message</th></tr>${h.map(a => `<tr><td>${fmtT(a.t)}</td><td>${a.cleared ? fmtT(a.cleared) : '<span class="red">active</span>'}</td><td>${esc(a.station)} ${esc(a.text)}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing yet.</p>';
+    $('aHist').innerHTML = h.length ? `<table><tr><th>On</th><th>Off</th><th>Message</th></tr>${h.map(a => `<tr><td>${fmtT(a.t)}</td><td>${a.cleared ? fmtT(a.cleared) : '<span class="red">active</span>'}</td><td>${esc(a.station)} ${esc(nm(a.text))}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing yet.</p>';
     $('aAct').querySelectorAll('[data-seq]').forEach(b => { b.onclick = () => showTab('seq'); });
   };
 
@@ -193,9 +196,9 @@
   };
   ui.seqOpen = new Set();
   function condHTML(c) {
-    if (c.any) return `<div class="cond ${c.ok ? 'ok' : ''}"><i class="d"></i><span>${esc(DOG.Diag.condText(plc, c))}</span></div>`;
+    if (c.any) return `<div class="cond ${c.ok ? 'ok' : ''}"><i class="d"></i><span>${esc(nm(DOG.Diag.condText(plc, c)))}</span></div>`;
     const io = IO.byTag[c.args[0]];
-    let h = `<div class="cond ${c.ok ? 'ok' : ''}"><i class="d"></i><span>${esc(DOG.Diag.condText(plc, c))}${io ? ` <span class="muted small">${io.dev} ${io.addr}</span>` : ''}</span></div>`;
+    let h = `<div class="cond ${c.ok ? 'ok' : ''}"><i class="d"></i><span>${esc(nm(DOG.Diag.condText(plc, c)))}${io ? ` <span class="muted small">${esc(nm(io.dev))} ${io.addr}</span>` : ''}</span></div>`;
     if (c.sub) h += '<div class="sub">' + c.sub.map(condHTML).join('') + '</div>';
     return h;
   }
@@ -212,8 +215,8 @@
   function plainCond(c) {
     const tag = c.args[0], io = IO.byTag[tag], td = plc.prog.tags[tag] && plc.prog.tags[tag].desc;
     const name = io ? io.desc : td || (/\.DN$/.test(tag) ? 'timer ' + tag.replace(/\.DN$/, '') + ' to finish' : null);
-    if (!name || (c.op !== 'XIC' && c.op !== 'XIO')) return `<b>${esc(DOG.Diag.condText(plc, c))}</b>`;
-    return `<b>${esc(c.op === 'XIO' ? 'not: ' + name : name)}</b> <span class="muted small">${io ? esc(io.dev) + ', ' : ''}${esc(tag)}</span>`;
+    if (!name || (c.op !== 'XIC' && c.op !== 'XIO')) return `<b>${esc(nm(DOG.Diag.condText(plc, c)))}</b>`;
+    return `<b>${esc(c.op === 'XIO' ? 'not: ' + name : name)}</b> <span class="muted small">${io ? esc(nm(io.dev)) + ', ' : ''}${esc(tag)}</span>`;
   }
   live.seq = () => {
     if (!$('sqList')) return;
@@ -471,7 +474,7 @@
   function ioDetail() {
     const p = ui.ioSel && IO.byAddr[ui.ioSel]; const el = $('ioD'); if (!el) return;
     if (!p) { el.innerHTML = ''; return; }
-    el.innerHTML = `<div class="card"><h4>${esc(p.dev)} ${esc(p.tag)}</h4><div class="small wh">${esc(p.desc)}</div><table style="margin-top:6px"><tr><td class="muted">Address</td><td>${esc(p.addr)}</td></tr><tr><td class="muted">Wire / terminal</td><td>${esc(p.wire)} on ${esc(p.tb)} in ${esc(p.box)}</td></tr>${p.fuse ? `<tr><td class="muted">Field power</td><td>${esc(p.fuse)}</td></tr>` : ''}<tr><td class="muted">Device sits at</td><td>${esc((IO.LOC[p.loc] || {}).name || p.loc)}${p.zone ? ' (needs zone ' + p.zone + ' LOTO)' : ''}</td></tr></table>
+    el.innerHTML = `<div class="card"><h4>${esc(nm(p.dev))} <span class="muted small">${esc(p.dev)}, ${esc(p.tag)}</span></h4><div class="small wh">${esc(p.desc)}</div><table style="margin-top:6px"><tr><td class="muted">Address</td><td>${esc(p.addr)}</td></tr><tr><td class="muted">Wire / terminal</td><td>${esc(p.wire)} on ${esc(p.tb)} in ${esc(p.box)}</td></tr>${p.fuse ? `<tr><td class="muted">Field power</td><td>${esc(p.fuse)}</td></tr>` : ''}<tr><td class="muted">Device sits at</td><td>${esc((IO.LOC[p.loc] || {}).name || p.loc)}${p.zone ? ' (needs zone ' + p.zone + ' LOTO)' : ''}</td></tr></table>
       <div class="row" style="margin-top:6px"><button class="btn" id="ioX">Cross ref in PLC</button><button class="btn" id="io3">Show in 3D</button><button class="btn" id="ioGo">Send the tech there</button></div></div>`;
     $('ioX').onclick = () => xref(p.tag);
     $('io3').onclick = () => DOG.Scene && DOG.Scene.ok && DOG.Scene.focusDev(p.dev);
@@ -501,7 +504,7 @@
 
   // ---------- Tech ----------
   const GO = [['Outside', ['BENCH', 'PANEL', 'ST1', 'PE', 'ST5', 'ZA_IO', 'ZB_IO', 'LOTO_A', 'GATE_A', 'LOTO_B', 'GATE_B']], ['Inside zone A (LOTO A)', ['ST2', 'ST3']], ['Inside zone B (LOTO B)', ['ST4']]];
-  const GO_NAMES = { BENCH: 'Bench', PANEL: 'Main panel', ST1: 'ST1 load side', PE: 'Conveyor PE-351', ST5: 'Test pad', ZA_IO: 'ZA_IO box', ZB_IO: 'ZB_IO box', LOTO_A: 'LOTO A', GATE_A: 'Gate A', LOTO_B: 'LOTO B', GATE_B: 'Gate B', ST2: 'Weld nest', ST3: 'ST3 stop', ST4: 'Marriage nest' };
+  const GO_NAMES = { BENCH: 'Bench', PANEL: 'Main panel', ST1: 'ST1 load side', PE: 'Conveyor eye', ST5: 'Test pad', ZA_IO: 'I/O box A', ZB_IO: 'I/O box B', LOTO_A: 'LOTO A', GATE_A: 'Gate A', LOTO_B: 'LOTO B', GATE_B: 'Gate B', ST2: 'Weld nest', ST3: 'ST3 stop', ST4: 'Marriage nest' };
   function techGo(spot, stay) {
     const r = Line.techGo(w, spot);
     if (!r.ok) toast(r.why); else if (!stay && tab !== 'tech') showTab('tech');
@@ -522,19 +525,24 @@
   function strip() {
     const v = plc.v, act = Object.values(game.active).sort((a, b) => b.t - a.t)[0];
     $('xAlm').classList.toggle('on', !!act);
-    const at = act ? `${act.station} ${act.text}` : v.Line_Auto ? 'No alarms. Line running.' : 'No alarms. Line stopped, hit START.';
+    const at = act ? nm(`${act.station} ${act.text}`) : v.Line_Auto ? 'No alarms. Line running.' : 'No alarms. Line stopped, hit START.';
     if ($('xAlm').textContent !== at) $('xAlm').textContent = at;
     $('xHold').setAttribute('aria-pressed', !!v.HMI_DogHold); $('xHold').textContent = v.HMI_DogHold ? 'RELEASE DOG' : 'HOLD DOG';
     const t = w.tech, wh = t.act ? t.act.label + ' ' + Math.ceil(t.busy) + 's' : t.path.length ? 'walking to ' + spotName(t.dest) : 'at ' + spotName(t.spot);
-    if ($('xWhere').textContent !== wh) $('xWhere').textContent = wh;
+    if ($('xWhere').textContent !== nm(wh)) $('xWhere').textContent = nm(wh);
     if ($('xMore').hidden) return;
-    const acts = DOG.Tech.actions(w, plc), key = (t.spot || '') + '|' + (t.act ? 1 : 0) + '|' + acts.map(a => a.id + (a.ok ? 1 : 0)).join(',');
+    // with the hint glow on and Nic's next move being a walk, the strip gets a plain "Go to ..." button for it,
+    // so the glow always sits on a button that does the next step (round 6: it used to land on the Go to list)
+    const hs = glowOn && game.mode !== 'free' && !t.path.length && !t.act ? DOG.Faults.nextStep(w, plc, game) : null, sug = hs && hs.spot && hs.spot !== t.spot ? hs.spot : '';
+    const acts = DOG.Tech.actions(w, plc), key = (t.spot || '') + '|' + (t.act ? 1 : 0) + '|' + sug + '|' + acts.map(a => a.id + (a.ok ? 1 : 0)).join(',');
     if (key === ui.stripKey) return;
     ui.stripKey = key;
     const ok = acts.filter(a => a.ok), shown = ok.slice(0, 8);
-    $('xActs').innerHTML = shown.map(a => `<button data-act="${esc(a.id)}" title="${esc(a.why || a.group)}">${esc(a.label)}</button>`).join('') +
+    $('xActs').innerHTML = (sug ? `<button class="sug" data-go="${esc(sug)}" title="Send Nic there">Go to ${esc(GO_NAMES[sug] || sug)}</button>` : '') +
+      shown.map(a => `<button data-act="${esc(a.id)}" title="${esc(nm(a.why || a.group))}">${esc(nm(a.label))}</button>`).join('') +
       (acts.length > shown.length ? `<button class="more" data-more="1">${shown.length ? 'More' : 'Actions'} in the Nic tab</button>` : '');
     $('xActs').querySelectorAll('[data-act]').forEach(b => { b.onclick = () => { const r = DOG.Tech.do(w, plc, b.dataset.act); if (!r.ok) toast(r.msg); }; });
+    $('xActs').querySelectorAll('[data-go]').forEach(b => { b.onclick = () => techGo(b.dataset.go, true); });
     const m = $('xActs').querySelector('[data-more]'); if (m) m.onclick = () => showTab('tech');
   }
   build.tech = () => {
@@ -554,7 +562,7 @@
     if (!$('tActs')) return;
     const t = w.tech;
     $('tWhere').textContent = t.path.length ? 'walking to ' + spotName(t.dest) : 'at ' + spotName(t.spot);
-    $('tBusy').textContent = t.act ? t.act.label + '... ' + Math.ceil(t.busy) + ' s' : '';
+    $('tBusy').textContent = t.act ? nm(t.act.label) + '... ' + Math.ceil(t.busy) + ' s' : '';
     $('p-tech').querySelectorAll('[data-go]').forEach(b => b.classList.toggle('here', b.dataset.go === t.spot));
     const acts = DOG.Tech.actions(w, plc);
     const key = (t.spot || '') + '|' + acts.map(a => a.id + (a.ok ? 1 : 0)).join(',');
@@ -562,14 +570,14 @@
       ui.actKey = key;
       const groups = {};
       acts.forEach(a => { (groups[a.group] = groups[a.group] || []).push(a); });
-      $('tActs').innerHTML = acts.length ? Object.keys(groups).map(g => `<div class="agrp"><span>${esc(g)}</span><div class="acts">${groups[g].map(a => `<button class="btn" data-act="${esc(a.id)}" ${a.ok ? '' : 'disabled'} title="${esc(a.why)}">${esc(a.label)}</button>`).join('')}</div></div>`).join('') : `<p class="muted small">${t.spot ? 'Nothing to work on right here. Walk somewhere.' : 'Walking...'}</p>`;
+      $('tActs').innerHTML = acts.length ? Object.keys(groups).map(g => `<div class="agrp"><span>${esc(g)}</span><div class="acts">${groups[g].map(a => `<button class="btn" data-act="${esc(a.id)}" ${a.ok ? '' : 'disabled'} title="${esc(nm(a.why))}">${esc(nm(a.label))}</button>`).join('')}</div></div>`).join('') : `<p class="muted small">${t.spot ? 'Nothing to work on right here. Walk somewhere.' : 'Walking...'}</p>`;
       $('tActs').querySelectorAll('[data-act]').forEach(b => { b.onclick = () => { const r = DOG.Tech.do(w, plc, b.dataset.act); if (!r.ok) toast(r.msg); }; });
     }
     const Z = w.zones, row = (z) => { const q = Z[z]; return `<div class="small wh" style="margin-top:4px">Zone ${z}</div><div class="loto"><span class="${q.disc ? '' : 'y'}">Disconnect ${q.disc ? 'ON' : 'OFF'}</span><span class="${q.lock ? 'y' : ''}">Lock ${q.lock ? 'ON' : 'off'}</span><span class="${q.tag ? 'y' : ''}">Tag ${q.tag ? 'ON' : 'off'}</span><span class="${q.airP < 5 ? 'y' : ''}">Air ${Math.round(q.airP)} psi</span><span class="${q.tried ? 'y' : ''}">Try start ${q.tried ? 'done' : '-'}</span><span class="${q.gate ? '' : 'y'}">Gate ${q.gate ? 'shut' : 'OPEN'}</span></div>`; };
     $('tLoto').innerHTML = row('A') + row('B') + '<p class="help">In: stop the line, disconnect off, lock, tag, dump the air, try start, open the gate. Out: shut the gate, tag off, lock off, air on, disconnect on, then RESET and START.</p>';
     const notes = (w.notes || []).slice(-60).reverse();
     const nk = notes.length + ':' + (notes[0] ? notes[0].t : 0);
-    if (nk !== ui.noteKey) { ui.noteKey = nk; $('tNotes').innerHTML = notes.length ? notes.map(n => `<div><i>${fmtT(n.t)}</i>${esc(n.text)}</div>`).join('') : '<div class="muted">What you see and measure shows up here.</div>'; }
+    if (nk !== ui.noteKey) { ui.noteKey = nk; $('tNotes').innerHTML = notes.length ? notes.map(n => `<div><i>${fmtT(n.t)}</i>${esc(nm(n.text))}</div>`).join('') : '<div class="muted">What you see and measure shows up here.</div>'; }
   };
 
   // ---------- hint glow: a slow pulse on the next button that gets you closer to fixing the fault ----------
@@ -583,7 +591,7 @@
     if (s.spot) {
       if (t.path.length && t.dest === s.spot) return [];
       const l = [...document.querySelectorAll(`[data-go="${s.spot}"]`)];
-      if ($('xMore').hidden) l.push($('xCol')); else l.push($('xGo'));
+      if ($('xMore').hidden) l.push($('xCol'));
       return l;
     }
     if (s.act) {
@@ -636,7 +644,7 @@
     };
     document.querySelectorAll('[data-diff]').forEach(b => { b.onclick = () => go({ mode: 'shift', diff: b.dataset.diff }, `${diffName(b.dataset.diff)} shift started. ${MIN} minutes on the clock. Faults will start showing up.`); });
     $('sFree').onclick = () => go({ mode: 'free' }, 'Free run. Nothing breaks unless you break it.');
-    $('glowT').onchange = e => { glowOn = e.target.checked; try { localStorage.setItem('dog.glow', glowOn ? '1' : '0'); } catch (x) { /* storage off */ } glow(); };
+    $('glowT').onchange = e => { glowOn = e.target.checked; try { localStorage.setItem('dog.glow', glowOn ? '1' : '0'); } catch (x) { /* storage off */ } ui.stripKey = ''; strip(); glow(); };
     $('sPractice').onclick = () => go({ mode: 'practice', fault: $('sFault').value }, 'Practice fault is in. Watch for the alarm.');
   };
   live.shift = () => {
@@ -646,7 +654,7 @@
     const s = game.score();
     $('sScore').innerHTML = `<table class="score">${s.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td></td><td>${s.total}</td></tr></table>`;
     const rep = game.report();
-    $('sRep').innerHTML = game.over || game.mode === 'practice' ? (rep.length ? `<table><tr><th>Fault</th><th>Where</th><th>Fix time</th><th>Back up</th><th>Bonus</th></tr>${rep.map(r => `<tr><td>${r.fixedAt || game.over ? esc(r.name) : '???'}</td><td>${r.fixedAt || game.over ? esc(r.dev || '') : ''}</td><td>${r.fixTime != null ? fmtT(r.fixTime) : '<span class="red">not fixed</span>'}</td><td>${r.solve != null ? fmtT(r.solve) : ''}</td><td>${r.solve != null ? (r.bonus ? '+' + r.bonus : '0') : ''}</td></tr>`).join('')}</table>` : '<p class="muted">No faults.</p>') : '<p class="muted">Once the shift is over this lists what broke and how long each fix took. No peeking.</p>';
+    $('sRep').innerHTML = game.over || game.mode === 'practice' ? (rep.length ? `<table><tr><th>Fault</th><th>Where</th><th>Fix time</th><th>Back up</th><th>Bonus</th></tr>${rep.map(r => `<tr><td>${r.fixedAt || game.over ? esc(r.name) : '???'}</td><td>${r.fixedAt || game.over ? esc(nm(r.dev || '')) : ''}</td><td>${r.fixTime != null ? fmtT(r.fixTime) : '<span class="red">not fixed</span>'}</td><td>${r.solve != null ? fmtT(r.solve) : ''}</td><td>${r.solve != null ? (r.bonus ? '+' + r.bonus : '0') : ''}</td></tr>`).join('')}</table>` : '<p class="muted">No faults.</p>') : '<p class="muted">Once the shift is over this lists what broke and how long each fix took. No peeking.</p>';
   };
 
   // ---------- 3D part cards ----------
@@ -656,11 +664,11 @@
     const io = IO.byDev[key];
     if (io) {
       const v = io.dir === 'I' ? plc.io[io.addr] : w.out[io.tag];
-      o = { t: io.dev + ' ' + io.tag, d: io.desc, rows: [['Address', io.addr], ['Wire', io.wire + ' on ' + io.tb + ' (' + io.box + ')'], io.fuse ? ['Field power', io.fuse] : null, ['PLC sees', v ? '1 (24V)' : '0'], ['Sits at', (IO.LOC[io.loc] || {}).name + (io.zone ? ', needs LOTO ' + io.zone : '')]].filter(Boolean), tag: io.tag, spot: io.zone ? 'GATE_' + io.zone : io.loc };
+      o = { t: nm(io.dev), d: io.desc, rows: [['Drawing tag', io.dev + ', PLC tag ' + io.tag], ['Address', io.addr], ['Wire', io.wire + ' on ' + io.tb + ' (' + io.box + ')'], io.fuse ? ['Field power', io.fuse] : null, ['PLC sees', v ? '1 (24V)' : '0'], ['Sits at', (IO.LOC[io.loc] || {}).name + (io.zone ? ', needs LOTO ' + io.zone : '')]].filter(Boolean), tag: io.tag, spot: io.zone ? 'GATE_' + io.zone : io.loc };
     } else if (DOG.DESC[key]) o = DOG.DESC[key];
     if (!o) { pi.hidden = true; return; }
-    $('piT').textContent = o.t;
-    $('piB').innerHTML = `${o.d ? `<p>${esc(o.d)}</p>` : ''}${o.rows ? `<dl>${o.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}<div class="acts">${o.tag ? `<button class="btn" id="piXr">Cross ref</button>` : ''}${o.spot && GO_NAMES[o.spot] !== undefined ? `<button class="btn" id="piGo">Send the tech</button>` : ''}</div>`;
+    $('piT').textContent = nm(o.t);
+    $('piB').innerHTML = `${o.d ? `<p>${esc(nm(o.d))}</p>` : ''}${o.rows ? `<dl>${o.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(k === 'Drawing tag' || k === 'PLC tag' ? v : nm(v))}</dd>`).join('')}</dl>` : ''}<div class="acts">${o.tag ? `<button class="btn" id="piXr">Cross ref</button>` : ''}${o.spot && GO_NAMES[o.spot] !== undefined ? `<button class="btn" id="piGo">Send the tech</button>` : ''}</div>`;
     if (o.tag) $('piXr').onclick = () => xref(o.tag);
     if (o.spot && $('piGo')) $('piGo').onclick = () => techGo(o.spot);
     pi.hidden = false;

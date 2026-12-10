@@ -39,6 +39,7 @@ TAG ST1_AllSeated BOOL "All four legs down in the load nest"
 TAG ST1_TO TIMER 8000 "ST1 step timeout"
 TAG ST1_SeatTO TIMER 3000 "Start pressed but a leg is not seated"
 TAG ST1_LCTO TIMER 5000 "Start waiting with the curtain blocked"
+TAG ST1_HomeTO TIMER 8000 "Table not locked at a stop while ST1 sits at step 0"
 TAG ST2_Step DINT "ST2 sequence step"
 TAG ST2_LastStep DINT "ST2 step last scan"
 TAG ST2_StepChg BOOL "ST2 step changed this scan"
@@ -171,6 +172,8 @@ RC: Step 25 to 30. Table reached the next stop. Drive stops, pin drops in.
 RC: Step 30 to 0. Pin is in. The weld side now has fresh legs.
 %: XIC(ST1_Run)EQU(ST1_Step,30)XIC(TT_Pin_In)[OTU(ST1_StartReq),OTU(TT_Back_Clear),OTL(TT_Back_Loaded),MOV(0,ST1_Step)];
 ${stepTimer('ST1', 8000)}
+RC: Step 0 watchdog. At step 0 the table should always be at a stop with the pin in. 8 s without either one and ST1 alarms, so a dead pin or in-position sensor can't leave the line sitting there with no alarm.
+%: XIC(ST1_Run)EQU(ST1_Step,0)[XIO(TT_InPos),XIO(TT_Pin_In)]TON(ST1_HomeTO,8000,0);
 RC: Start pressed but a leg is not seated for 3 s.
 %: XIC(ST1_Run)XIC(ST1_StartReq)XIO(ST1_AllSeated)EQU(ST1_Step,0)TON(ST1_SeatTO,3000,0);
 RC: Curtain blocked for 5 s with a start waiting.
@@ -305,7 +308,7 @@ ${stepTimer('ST5', 20000)}
 PROGRAM Alarms "Latches the alarms the HMI shows. An alarm tag's description is its HMI text."
 ROUTINE MainRoutine
 RC: Step timeouts and sequence checks.
-%: XIC(ST1_TO.DN)OTL(ALM_ST1_Index);
+%: [XIC(ST1_TO.DN),XIC(ST1_HomeTO.DN)]OTL(ALM_ST1_Index);
 %: XIC(ST1_SeatTO.DN)OTL(ALM_ST1_Seat);
 %: XIC(ST1_LCTO.DN)OTL(ALM_ST1_LC);
 %: XIC(ST2_TO.DN)OTL(ALM_ST2_TO);

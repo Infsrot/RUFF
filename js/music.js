@@ -186,7 +186,23 @@
   const SPAN = SONGS.map((S, i) => LENS[i] * S.laps);
   const CYCLE = SPAN.reduce((a, b) => a + b, 0);
   const timing = S => { const SPB = 60 / S.bpm; return { SPB, BAR: 4 * SPB, E8: SPB / 2, S16: SPB / 4 }; };
-  const startOf = i => { let s = 0; for (let k = 0; k < i; k++) s += SPAN[k]; return s; };
+  // round 6: shuffle. Each lap through all the songs gets its own random order (new every page load),
+  // and a lap never starts with the song the last one ended on. Next moves to the next song in that order.
+  const SHUF = Math.floor(Math.random() * 4294967296) >>> 0, ORDERS = [];
+  function orderOf(lap) {
+    for (let L = ORDERS.length; L <= lap; L++) {
+      let z = (SHUF + L * 2654435761) >>> 0; const r = () => (z = (z * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const o = [...Array(N).keys()]; for (let i = N - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+      if (L > 0 && N > 1 && o[0] === ORDERS[L - 1][N - 1]) [o[0], o[1]] = [o[1], o[0]];
+      ORDERS.push(o);
+    }
+    return ORDERS[lap];
+  }
+  const lapOf = n => Math.max(0, Math.floor(n / CYCLE));
+  // first bar of song i in the lap that bar n is in
+  const startOf = (i, n) => { const L = lapOf(n || 0), O = orderOf(L); let s = L * CYCLE; for (let k = 0; O[k] !== i; k++) s += SPAN[O[k]]; return s; };
+  // first bar of the song after the one bar n is in
+  const nextStart = n => { const L = lapOf(n), O = orderOf(L); let s = L * CYCLE; for (let k = 0; k < N; k++) { s += SPAN[O[k]]; if (s > n) return s; } return (L + 1) * CYCLE; };
   const pace = S => (S.bpm <= 64 ? 'slow' : S.bpm >= 130 ? 'fast' : S.bpm >= 96 ? 'upbeat' : 'easy');
 
   let ctx = null, out = null, master = null, verb = null, echo = null, noise = null, wn = null, pw = null, soft = null, grit = null;
@@ -207,6 +223,7 @@
   }
   function store() { try { localStorage.setItem(KEY, JSON.stringify({ on, vol, song: cur })); } catch (e) { /* storage off */ } }
   const wasOn = load();
+  cur = orderOf(0)[0]; // a random song first, every time the page loads
 
   function rng() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
   const pick = a => a[Math.floor(rng() * a.length)];
@@ -815,9 +832,10 @@
   function newTunes(S) { tunes = { 1: phrase(S, 'a'), 2: phrase(S, 'b') }; }
 
   function where(n) {
-    let k = ((n % CYCLE) + CYCLE) % CYCLE, i = 0;
-    while (k >= SPAN[i]) { k -= SPAN[i]; i++; }
-    const S = SONGS[i], inLap = k % LENS[i];
+    const O = orderOf(lapOf(n));
+    let k = ((n % CYCLE) + CYCLE) % CYCLE, s = 0;
+    while (k >= SPAN[O[s]]) { k -= SPAN[O[s]]; s++; }
+    const i = O[s], S = SONGS[i], inLap = k % LENS[i];
     let j = 0, r = inLap;
     while (r >= S.sec[S.form[j][0]].length) { r -= S.sec[S.form[j][0]].length; j++; }
     return { i, S, f: S.form[j], bar: r, first: inLap === 0, songStart: k === 0, n };
@@ -963,17 +981,17 @@
     if (ui.vol) ui.vol.hidden = !on;
     if (ui.next) {
       ui.next.hidden = !on; ui.next.disabled = fault;
-      ui.next.title = fault ? 'The next song waits until the fault is cleared' : 'Skip to ' + SONGS[(h < 0 ? cur : h + 1) % N].name;
+      ui.next.title = fault ? 'The next song waits until the fault is cleared' : 'Skip to ' + SONGS[where(nextStart(on && ctx && h >= 0 ? heardBar().n : startOf(cur, barN))).i].name;
     }
   }
 
-  function begin(i, n) {
-    // start song i (from bar n, or its top) on a fresh bus
+  function begin(i, n, top) {
+    // start song i (from bar n, or its top) on a fresh bus. top: bar n is the song's first bar
     if (ses) endSession(ses);
     ses = newSession();
-    marks = []; lastSong = null; cur = i; barN = n == null ? startOf(i) : n;
+    marks = []; lastSong = null; cur = i; barN = n == null ? startOf(i, barN) : n;
     nextBar = ctx.currentTime + 0.12;
-    if (n != null) { const S = SONGS[i]; newTunes(S); echo.delayTime.setValueAtTime(timing(S).SPB * S.echo, nextBar); lastSong = i; }
+    if (n != null && !top) { const S = SONGS[i]; newTunes(S); echo.delayTime.setValueAtTime(timing(S).SPB * S.echo, nextBar); lastSong = i; }
   }
   // the alarm came up: the fault song takes over from its top. back remembers where to return to
   function beginFault() {
@@ -1025,8 +1043,8 @@
     // skip to the next song; when the music is off this just picks which song plays next
     next() {
       if (fault) return songAt(heard()).name;
-      const i = (heard() + 1) % N;
-      if (on && ctx) { begin(i); nextBar += 0.13; tick(); } else cur = i;
+      const nb = nextStart(on && ctx ? heardBar().n : startOf(cur, barN)), i = where(nb).i;
+      if (on && ctx) { begin(i, nb, true); nextBar += 0.13; tick(); } else { cur = i; barN = nb; }
       store(); show();
       return SONGS[i].name;
     },

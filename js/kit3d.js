@@ -341,13 +341,16 @@
       K.merged(HS, o.hair2, head, { roughness: 0.95 });
     }
     if (o.beard) {
-      // full beard: a faceted shell over the jaw and cheeks, a fuller chin, a mustache and a bit of lip showing
-      const bm = { roughness: 0.97, metalness: 0, flatShading: true, side: THREE.DoubleSide };
-      const sh = mk(new THREE.SphereGeometry(0.105, 22, 10, PI / 2 - 1.78, 3.56, PI * 0.567, PI * 0.39), o.beard, head, V3(0, 0, 0.002), bm);
-      sh.scale.set(0.92 * 1.08, 1.1 * 1.03, 1.09);
-      mk(new THREE.SphereGeometry(0.075, 16, 10), o.beard, head, V3(0, -0.086, 0.042), bm).scale.set(1.04, 0.76, 0.95);
-      const mu = mk(SPH(0.03, 12), o.beard, head, V3(0, -0.033, 0.104), bm); mu.scale.set(1.6, 0.45, 0.6);
-      mk(SPH(0.012, 8), 0x8a4a3c, head, V3(0, -0.052, 0.112), { roughness: 0.6, metalness: 0 }).scale.set(1.6, 0.45, 0.5);
+      // thick stubble (round 6, cut down from a full beard): a speckled shell hugging the jaw, chin and upper lip
+      if (!K.stubT) K.stubT = K.tex(256, 128, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,0.78)'; x.fillRect(0, 0, w, h);
+        let z = 7; const r = () => (z = (z * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 2600; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.95)' : 'rgba(180,180,180,0.9)'; x.fillRect(r() * w, r() * h, 1 + r() * 1.6, 1 + r() * 1.6); }
+        for (let i = 0; i < 900; i++) { x.clearRect(r() * w, r() * h, 1.2, 1.2); } });
+      const bm = { map: K.stubT, transparent: true, roughness: 1, metalness: 0, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 };
+      const sh = mk(new THREE.SphereGeometry(0.105, 28, 12, PI / 2 - 1.74, 3.48, PI * 0.57, PI * 0.4), o.beard, head, V3(0, 0, 0.002), bm);
+      sh.scale.set(0.92 * 1.028, 1.1 * 1.012, 1.035); sh.castShadow = false;
+      const mu = mk(SPH(0.03, 14), o.beard, head, V3(0, -0.034, 0.1), Object.assign({}, bm, { polygonOffsetFactor: -2 })); mu.scale.set(1.35, 0.3, 0.42); mu.castShadow = false;
+      mk(SPH(0.012, 8), 0x8a4a3c, head, V3(0, -0.052, 0.104), { roughness: 0.6, metalness: 0 }).scale.set(1.6, 0.45, 0.5);
     }
     if (o.curls) {
       // short dark curls showing under the cap at the sides and back
@@ -389,6 +392,21 @@
       // a thumb that only shows for thumbs up and thumbs down; it points along the hand's +z
       const th = o.thumbs ? mk(CAP(0.015, 0.035, 10).rotateX(PI / 2), SK, el, V3(0.0, -0.29, 0.045), skin) : null;
       if (th) th.visible = false;
+      if (o.hairyHands) {
+        // hairy hands (round 6): short dark strands on the back and outer side of the hand
+        const HH = []; let z = 11 + (sd > 0 ? 5 : 0); const r = () => (z = (z * 16807) % 2147483647) / 2147483647;
+        const up = V3(0, 1, 0);
+        for (let n = 0; n < 400 && HH.length < 46; n++) {
+          const u = r() * 2 - 1, ph = r() * TAU, q = Math.sqrt(1 - u * u), nrm = V3(q * Math.cos(ph), u, q * Math.sin(ph));
+          if (!(nrm.x * sd > 0.1 || nrm.z < -0.25) || nrm.y < -0.6 || nrm.y > 0.75) continue;
+          // strands lie almost flat, combed down the hand toward the fingers
+          const pnt = V3(nrm.x * 0.047 * 0.8, -0.3 + nrm.y * 0.047 * 1.15, 0.005 + nrm.z * 0.047 * 0.62);
+          const nw = V3(nrm.x / 0.8, nrm.y / 1.15, nrm.z / 0.62).normalize(), down = V3(0, -1, 0), tg = down.sub(nw.clone().multiplyScalar(-nw.y)).normalize();
+          const ax = tg.multiplyScalar(0.93).add(nw.clone().multiplyScalar(0.36)).normalize(), L2 = 0.009 + r() * 0.004;
+          HH.push([new THREE.CylinderGeometry(0.0009, 0.0015, L2, 3), new THREE.Matrix4().compose(pnt.add(ax.clone().multiplyScalar(L2 * 0.42)), new THREE.Quaternion().setFromUnitVectors(up, ax), V3(1, 1, 1))]);
+        }
+        K.merged(HH, o.hairyHands, el, { roughness: 0.9, metalness: 0 }).castShadow = false;
+      }
       if (o.button) mk(C(0.05, 0.05, 0.03, 16), o.suit, el, V3(0, -0.25, 0), suit); // shirt cuff
       return { sh, el, th };
     });

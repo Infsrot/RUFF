@@ -177,7 +177,7 @@
     const y = merged(Y, 0x7fcf14, F, { roughness: 0.4, metalness: 0 }); y.position.y = 0.004; y.castShadow = false;
     const wt = merged(Wt, 0x1f56d6, F, { roughness: 0.4, metalness: 0 }); wt.position.y = 0.004; wt.castShadow = false;
     K.flat(F, 2.16, 0.14, 0xffffff, L.TT.x, 0.005, L.LC_Z + 0.08, { map: K.rep(K.hazT, 6, 1) }); mark(L.TT.x - 1.08, L.TT.x + 1.08, L.LC_Z + 0.01, L.LC_Z + 0.15);
-    floorWord('RD-01', 1.1, 0.35, -9.6, 2.49, '#1f56d6');
+    floorWord('DOG', 1.1, 0.35, -9.6, 2.49, '#1f56d6');
   }
 
   function floorWord(txt, w, d, x, z, col, par, ox, oz) {
@@ -340,7 +340,7 @@
     merged(T, COL.steel, g, steel);
     K.plane(g, 0.5, 0.16, 0.0, 1.0, -0.52, { map: K.sign('LEG RACK', { w: 256, h: 82 }), roughness: 0.6, side: THREE.DoubleSide });
     // charger pad
-    const c = grp(null, L.DOG_SPOTS.CHG[0], 0, L.DOG_SPOTS.CHG[1]); lb(c, 'RD-01 charger', 'the dog parks here between trips', 'CHG');
+    const c = grp(null, L.DOG_SPOTS.CHG[0], 0, L.DOG_SPOTS.CHG[1]); lb(c, 'Robot dog charger', 'the dog parks here between trips', 'CHG');
     mk(RB(0.95, 0.03, 0.8, 0.01), 0x2a2e31, c, V3(0, 0.015, 0), { roughness: 0.8 });
     K.flat(c, 0.85, 0.7, 0xffffff, 0, 0.032, 0, { map: K.rep(K.hazT, 3, 0.4) }).scale.set(1, 1, 1);
     mk(RB(0.7, 0.032, 0.55, 0.01), 0x1c1e20, c, V3(0, 0.02, 0), { roughness: 0.6 });
@@ -792,12 +792,12 @@
     sp.scale.set(2.6, 0.65, 1); sp.position.set(cx, 2.55, cz); sp.renderOrder = 2; sp.raycast = () => {};
     scene.add(sp); MISC.hireSign = sp;
     // the square itself has a card when you click it
-    const g = grp(null, cx, 0, cz); lb(g, 'New hire line', 'finished dogs wait in the square, then head out the dock door', 'HIRE');
+    const g = grp(null, cx, 0, cz); lb(g, 'New hire check-in', 'finished dogs check in here, then go explore the shop', 'HIRE');
     const f = mk(new THREE.PlaneGeometry(q[2] - q[0] - 0.12, q[3] - q[1] - 0.12).rotateX(-PI / 2), 0x7fe6ff, g, V3(0, 0.003, 0), { transparent: true, opacity: 0.16, roughness: 0.3, depthWrite: false });
     f.castShadow = false; f.receiveShadow = false;
   }
   function drawST50(w) {
-    const x = MISC.st50c.getContext('2d'), ok = w.chain && w.chain.ST5_Test_OK && w.chain.ST5_Test_OK.target, dog = w.pdogs.find(d => d.st !== 'walk' && d.st !== 'line' && d.st !== 'leave');
+    const x = MISC.st50c.getContext('2d'), ok = w.chain && w.chain.ST5_Test_OK && w.chain.ST5_Test_OK.target, dog = w.pdogs.find(d => d.st === 'wake' || d.st === 'hop' || d.st === 'test' || d.st === 'ready');
     { const g = x.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, '#2446d8'); g.addColorStop(1, '#0f2390'); x.fillStyle = g; } x.fillRect(0, 0, 256, 160);
     x.fillStyle = '#ffffff'; x.font = '26px monospace'; x.fillText('ST5 TEST', 14, 34);
     x.font = '20px monospace';
@@ -877,7 +877,7 @@
     Lg.hip.rotation.x = -(a0 - b); Lg.knee.rotation.x = -2 * b;
   }
   function pdogRig() {
-    const G = legGeo(), g = grp(null); lb(g, 'New dog', 'finished dog, self testing then off to the new hire line', 'PDOG');
+    const G = legGeo(), g = grp(null); lb(g, 'New dog', 'finished dog, checks in at the new hire square, then explores the shop', 'PDOG');
     const body = grp(g), sh = bodyShell(body, true);
     const legs = HIPS.map(([sx, sz]) => {
       const hip = grp(body, sx * L.HIP_DX, -0.08, sz * L.HIP_DZ); hip.rotation.order = 'ZXY';
@@ -892,7 +892,7 @@
     return { g, body, sh, legs, blob };
   }
   function rd01() {
-    const g = grp(null); lb(g, 'RD-01 production dog', 'loads legs and starts the line', 'RD01');
+    const g = grp(null); lb(g, 'Robot dog', 'the production dog, loads legs and starts the line', 'RD01');
     const body = grp(g, 0, 0.56, 0), Y = COL.yel, B = COL.blk;
     mk(RB(0.3, 0.2, 0.72, 0.06), Y, body, null, { roughness: 0.4, metalness: 0.15 });
     [-1, 1].forEach(s => mk(RB(0.006, 0.12, 0.5, 0.003), B, body, V3(s * 0.152, -0.01, -0.02), { roughness: 0.5 }));
@@ -927,7 +927,7 @@
     mk(C(0.035, 0.035, 0.1, 24).rotateZ(PI / 2), B, el, null, { roughness: 0.4 });
     mk(RB(0.05, 0.055, 0.48, 0.022), B, el, V3(0, 0, 0.25), { roughness: 0.45 });
     const wr = mk(SPH(0.034, 18), B, g, null);
-    const tool = grp(null); tool.rotation.order = 'YXZ'; lb(tool, 'RD-01 arm', 'gripper on the production dog', 'RD01');
+    const tool = grp(null); tool.rotation.order = 'YXZ'; lb(tool, 'Robot dog arm', 'gripper on the production dog', 'RD01');
     mk(RB(0.06, 0.06, 0.07, 0.015), Y, tool, V3(0, -0.03, 0));
     const fing = [-1, 1].map(s => { const f = grp(tool, 0, -0.07, 0); f.userData.s = s; mk(RB(0.012, 0.06, 0.03, 0.004), B, f, V3(0, -0.02, 0)); return f; });
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: K.blobT, transparent: true, depthWrite: false })); blob.position.y = 0.005; g.add(blob);
@@ -949,7 +949,7 @@
   }
   // ---------- tricks: butt wag, sit, give paw, flop over and get back up. Looks only, the line logic never waits on them ----------
   // feet stay planted where they stood (legs solve hip swing and bend for each foot), and nothing leaves the dog's 1 m slot
-  const TAU = PI * 2, TRK = { wag: 1.6, sit: 3.0, paw: 3.2, flop: 3.8 }, TLIST = ['wag', 'sit', 'paw', 'flop'];
+  const TAU = PI * 2, TRK = DOG.Line.TRK, TLIST = ['wag', 'sit', 'paw', 'flop'];
   const TV = new THREE.Vector3(), TM = new THREE.Matrix4();
   let SDT = 0;
   function legIK3(Lg, v) { Lg.hip.rotation.z = Math.atan2(v.x, -v.y); legIK(Lg, v.z, -Math.hypot(v.x, v.y), 0.27); }
@@ -977,6 +977,10 @@
         const r = ease(Math.min(1, Math.max(0, (u - 0.2) / 0.14), Math.max(0, (0.84 - u) / 0.12)));
         feet[1] = [-rig.hx * (1 - 0.25 * r), rig.foot + r * (0.25 + 0.035 * Math.sin(u * TAU * 6)), rig.hz + r * 0.17];
       }
+    } else if (tr.k === 'bow') {
+      // play bow: chest down, rear up, tail end wagging
+      pitch = 0.3 * e; py = y - 0.06 * e; feet[0][2] += 0.05 * e; feet[1][2] += 0.05 * e; feet.forEach(f => { f[1] += 0.008 * e; });
+      yaw = 0.12 * Math.sin(u * TAU * 3.5) * e; px = -rig.hz * Math.sin(yaw); pz = rig.hz - rig.hz * Math.cos(yaw);
     } else if (tr.k === 'flop') {
       // crouch, tuck and tip onto one side, kick a little, roll back up. Gravity: while tipped it rests on the floor
       const c = ease(clamp(u / 0.12, 0, 1)) * ease(clamp((1 - u) / 0.1, 0, 1));
@@ -995,7 +999,9 @@
     };
     const CL = 0.004, lo = apply(py);
     if (lo < CL || (settle && lo > CL)) apply(py + CL - lo);
+
   }
+  const HELLO = new Set();
   const tricksOn = () => { let n = 0; POOL.pdogs.forEach(m => { if (m.tr) n++; }); return n; };
   // one trick at a time per dog, every few seconds, at most two dogs at once
   // a model going back to the spares forgets its trick, so the next dog that gets it starts clean
@@ -1043,10 +1049,13 @@
   function posePdog(R, d) {
     R.g.position.set(d.x, 0, d.z); R.g.rotation.y = d.ry;
     const st = d.st;
-    let v = 0; if (st === 'test' || st === 'walk' || st === 'leave') v = Math.max(0.12, d.v);
+    let v = 0; if (st === 'test' || st === 'walk' || st === 'leave' || st === 'toCK' || (st === 'roam' && d.tgt)) v = Math.max(0.12, d.v);
+    if (d.tk && d.tk.k === 'spin') v = 0.3;
     if (st === 'wake') { R.legs.forEach((Lg, i) => legIK(Lg, 0.01 * Math.sin(T * 8 + i), -0.6, 0.27)); R.body.position.y = d.y; }
     else {
-      trickStep(R, d, SDT);
+      // tricks the sim runs (check-in, roaming, playing with other dogs) are shown as they are; spin is just walking in a circle
+      if (d.tk) R.tr = d.tk.k === 'spin' ? null : { k: d.tk.k, t: d.tk.t, n: d.tk.n }; else if (st === 'roam' || st === 'checkin') R.tr = null; else trickStep(R, d, SDT);
+      if (st === 'checkin' && d.ck === 2 && !HELLO.has(d.id)) { HELLO.add(d.id); Scene.leadHello(d.x, d.z); }
       if (R.tr) poseTrick(R, R.tr, d.y, { hx: L.HIP_DX, hz: L.HIP_DZ, foot: 0.019 });
       else dogLegs(R, d.y, d.phase, v, L.HIP_DZ, d.crouch || 0, 0.019, 0, st === 'line' || st === 'ready' ? 0.03 * Math.sin(T * 0.8 + d.id) : 0);
     }
@@ -1067,7 +1076,7 @@
     // round 5: the maintenance team lead. Same cap as Nic with RUFF. on the front, grey long sleeve button-up,
     // baggy work pants, boots, safety glasses, short brown hair and a full beard, a radio. A bit shorter and stockier than Nic.
     MISC.insp = K.human(null, { t: 'Maintenance team lead', s: 'runs the crew. Fix it fast and you get a thumbs up', key: 'LEAD', suit: 0x8d9297, pants: 0x2c3646, legR: 1.28, cargo: 1, belt: 0x2a2018,
-      shoes: 0x5e3d22, boots: 1, cap: 0x17181a, capText: 'RUFF.', eyeGlasses: 1, hair2: 0x5b3b22, beard: 0x5b3b22, skin: 0xf0c9ab, hands: 1, button: 1, logo: { fg: '#1f56d6' }, thumbs: 1, walkie: 1, build: { h: 0.955, w: 1.1, d: 1.16 } });
+      shoes: 0x5e3d22, boots: 1, cap: 0x17181a, capText: 'RUFF.', eyeGlasses: 1, hair2: 0x5b3b22, beard: 0x4a2f1b, hairyHands: 0x3b2616, skin: 0xf0c9ab, hands: 1, button: 1, logo: { fg: '#1f56d6' }, thumbs: 1, walkie: 1, build: { h: 0.955, w: 1.1, d: 1.16 } });
     MISC.inspA = { x: LEAD.x, z: LEAD.z, ry: LEAD.ry, v: 0, phase: 0, reach: 0 };
     MISC.leadI = { bit: null, bt: 0, k: 0, rest: 2.5, last: '', seed: 0, react: null, talk: 0, n: 0 };
     // AGV with a cart of cartons runs up and down the back aisle
@@ -1207,7 +1216,7 @@
   // ---------- labels ----------
   function labels(w0) {
     // priority 3 people and RD-01, 2 robots and stations, 1 the rest
-    const A = (t, f, pri) => K.addLbl(O.lbls, t, f, pri), W = () => curW || w0;
+    const A = (t, f, pri) => K.addLbl(O.lbls, DOG.nm(t), f, pri), W = () => curW || w0;
     A('RD-01', () => V3(W().dog.x, 1.25, W().dog.z), 3);
     A('Turntable', () => V3(L.TT.x, 2.45, L.TT.z), 2);
     A('Light curtain', () => V3(L.TT.x - 1.1, 1.75, L.LC_Z));
@@ -1216,9 +1225,9 @@
     A('Pallet conveyor', () => V3(-1.6, 1.15, L.CV.z), 2);
     A('PE-351', () => V3(L.PE_X, 1.05, L.CV.z + 0.42));
     A('Body conveyor', () => V3(L.BC.x, 1.2, -3.9), 2);
-    A('BF1', () => V3(L.FEEDER.BF1.x, 1.35, L.FEEDER.BF1.z)); A('BF2', () => V3(L.FEEDER.BF2.x, 1.35, L.FEEDER.BF2.z));
+    A('Bolt feeder 1', () => V3(L.FEEDER.BF1.x, 1.35, L.FEEDER.BF1.z)); A('Bolt feeder 2', () => V3(L.FEEDER.BF2.x, 1.35, L.FEEDER.BF2.z));
     A('ST5 test pad', () => V3(L.PAD.x, 0.5, L.PAD.z + 0.5), 2);
-    A('New hire line', () => V3((L.HIRE.sq[0] + L.HIRE.sq[2]) / 2, 0.3, L.HIRE.sq[1] + 0.35), 2);
+    A('New hire check-in', () => V3((L.HIRE.sq[0] + L.HIRE.sq[2]) / 2, 0.3, L.HIRE.sq[1] + 0.35), 2);
     A('Leg rack', () => V3(L.RACK.x, 1.25, L.RACK.z));
     A('Charger', () => V3(L.DOG_SPOTS.CHG[0], 0.85, L.DOG_SPOTS.CHG[1]));
     A('ZA_IO', () => V3(-2.3, 1.95, 0.3)); A('ZB_IO', () => V3(1.1, 1.95, -0.6));
@@ -1232,6 +1241,7 @@
 
   // ---------- pools ----------
   function clearPools() {
+    HELLO.clear();
     POOL.legs.forEach(m => { m.g.visible = false; FREE.legs.push(m); }); POOL.legs.clear();
     POOL.carriers.forEach(m => { m.g.visible = false; FREE.carriers.push(m); }); POOL.carriers.clear();
     POOL.pdogs.forEach(m => FREE.pdogs.push(freeDog(m))); POOL.pdogs.clear();
@@ -1569,7 +1579,9 @@
     tap: { d: 4.2, f: t => ({ tap: 1, hx: 0.04 * Math.sin(t * 9), hy: 0.2 * Math.sin(t * 0.9) }) },
     stretch: { d: 3.8, rin: 0.6, f: t => { const u = t / 3.8, up = Math.sin(Math.min(1, u) * PI); return { aRx: -2.7 * up, aRy: 0, aRz: -0.55 * up, eRx: -2.1 * up, aLx: -2.7 * up, aLy: 0, aLz: 0.55 * up, eLx: -2.1 * up, upx: -0.16 * up, hx: -0.3 * up }; } },
     shrug: { d: 2.6, f: t => { const s2 = Math.max(0, Math.sin(Math.min(1, t / 2.6) * PI * 2)); return { shrug: s2, hz: 0.12 * s2, hx: -0.05 * s2, aRx: -0.35, aRy: 0, aRz: -0.35 * s2, eRx: -1.5, eRy: -0.9 * s2, aLx: -0.35, aLy: 0, aLz: 0.35 * s2, eLx: -1.5, eLy: 0.9 * s2 }; } },
-    nod: { d: 3, f: t => ({ hx: 0.22 * Math.max(0, Math.sin(t * 5.5)), hy: -0.35 }) }
+    nod: { d: 3, f: t => ({ hx: 0.22 * Math.max(0, Math.sin(t * 5.5)), hy: -0.35 }) },
+    // round 6: a new dog checks in. He looks over at it and nods (seed = which way to look)
+    hi: { d: 3.4, f: (t, r) => ({ hx: 0.2 * Math.max(0, Math.sin(t * 5)), hy: r }) }
   };
   const REACT = {
     up: { d: 2.8, f: t => { const u = t / 2.8, up = ease(u / 0.14) * (1 - ease((u - 0.86) / 0.14)); return { thumb: up > 0.5 ? 1 : 0, aRx: -0.85 * up, aRy: 0, aRz: -0.2 * up, eRx: -1.2 * up - 0.12 * Math.max(0, Math.sin(t * 9)) * up, eRy: 0, hx: 0.16 * Math.max(0, Math.sin(t * 6)) * up, upx: -0.04 * up }; } },
@@ -1582,6 +1594,10 @@
     if (!LBAG.length) { LBAG = Object.keys(LEAD_BITS); for (let i = LBAG.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [LBAG[i], LBAG[j]] = [LBAG[j], LBAG[i]]; } if (LBAG[LBAG.length - 1] === I.last) LBAG.unshift(LBAG.pop()); }
     return (I.last = LBAG.pop());
   }
+  Scene.leadHello = function (x, z) {
+    const I = MISC.leadI, A = MISC.inspA; if (!I || !A || I.react) return;
+    I.bit = 'hi'; I.bt = 0; I.k = 0; I.seed = clamp(K.angd(Math.atan2(x - A.x, z - A.z), A.ry), -0.9, 0.9);
+  };
   Scene.leadReact = function (good) { const I = MISC.leadI; if (!I) return; I.react = { k: good ? 'up' : 'down', t: 0, a: 0 }; I.n++; if (watch) { const L2 = (DOG.LEAD_SAYS || {})[good ? 'good' : 'bad'] || []; if (L2.length) { Q.text = L2[Math.floor(Math.random() * L2.length)]; Q.t = 0; Q.next = 0; } } };
   function updLead(dt) {
     const H = MISC.insp, A = MISC.inspA, I = MISC.leadI; if (!H || !I) return;
@@ -1635,10 +1651,10 @@
     if (!watch) return;
     if (!Q.el) { Q.el = document.createElement('div'); Q.el.className = 'quip lblAvoid'; Q.el.setAttribute('role', 'status'); Q.el.hidden = true; O.stage.appendChild(Q.el); }
     Q.t += dt;
-    if (Q.t >= Q.next && !Q.shown) { Q.shown = true; Q.el.innerHTML = ''; const b = document.createElement('b'); b.textContent = 'Maintenance team lead'; const sp = document.createElement('span'); sp.textContent = Q.text; Q.el.append(b, sp); Q.el.hidden = false; Q.el.classList.remove('pop'); void Q.el.offsetWidth; Q.el.classList.add('pop'); Q.since = 0; }
+    if (Q.t >= Q.next && !Q.shown) { Q.shown = true; Q.el.innerHTML = ''; const b = document.createElement('b'); b.textContent = 'Maintenance team lead'; const sp = document.createElement('span'); sp.textContent = DOG.nm(Q.text); Q.el.append(b, sp); Q.el.hidden = false; Q.el.classList.remove('pop'); void Q.el.offsetWidth; Q.el.classList.add('pop'); Q.since = 0; }
     if (Q.shown) {
       Q.since += dt;
-      if (Q.el.lastChild && Q.el.lastChild.textContent !== Q.text) Q.el.lastChild.textContent = Q.text;
+      if (Q.el.lastChild && Q.el.lastChild.textContent !== DOG.nm(Q.text)) Q.el.lastChild.textContent = DOG.nm(Q.text);
       // a new one every 9 seconds while you stay
       if (Q.since > 9) { Q.text = nextQuip(); Q.since = 0; Q.el.classList.remove('pop'); void Q.el.offsetWidth; Q.el.classList.add('pop'); }
       const H = MISC.insp; H.head.updateMatrixWorld(true);
@@ -1668,8 +1684,8 @@
   function showTip(o, cx, cy) {
     const tip = O.tip;
     if (!o) { tip.hidden = true; return; }
-    tip.textContent = o.userData.lbl;
-    if (o.userData.sub) { const sm = document.createElement('small'); sm.textContent = o.userData.sub; tip.appendChild(sm); }
+    tip.textContent = DOG.nm(o.userData.lbl);
+    if (o.userData.sub) { const sm = document.createElement('small'); sm.textContent = DOG.nm(o.userData.sub); tip.appendChild(sm); }
     tip.hidden = false;
     const sr = O.stage.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
     let x = cx - sr.left + 14, y = cy - sr.top - th - 8;

@@ -27,6 +27,13 @@
     BODY_Y: 1.5, HIP_Y: 1.42, HIP_DX: 0.2, HIP_DZ: 0.26,
     PAD: { x: 3.6, z: 1.75 },
     HIRE: { x: 10.25, z: 1.6, dx: -1.0, max: 3, aisle: 2.4, door: [11.6, 2.2], sq: [7.82, 0.42, 10.76, 3.36] }, // slot 0 sits by the door, so the oldest dog walks straight out. sq = the taped square [x0, z0, x1, z1] (round 5: one square, no slot boxes)
+    // round 6: finished dogs check in at CK in the taped square (facing the team lead), then roam these spots until the shift resets.
+    // AP is the corner of the aisle they wait at. The spots and paths stay off Nic's walkways, the aisle, RD-01's corner and the AGV lane
+    ROAM: { CK: [8.6, 1.5], AP: [8.6, 2.4], LEAD: [10.15, -0.2], cap: 7, EXIT: 'E1',
+      N: { CK: [8.6, 1.5], Y0: [8.9, 0.25], Y1: [8.5, -1.4], Y2: [9.1, -3.0], Y3: [7.9, -4.3], Y4: [9.6, -4.4], E1: [10.1, 1.4], E2: [9.7, 3.8],
+        P1: [8.6, 4.6], P2: [6.6, 4.9], P3: [5.2, 4.25], Q: [2.45, 4.25], Q2: [1.75, 5.35], P6: [-0.3, 5.05], P7: [-2.7, 4.7], P9: [-1.2, 6.05], P10: [-3.1, 6.05] },
+      E: [['CK', 'Y0'], ['CK', 'E1'], ['Y0', 'Y1'], ['Y1', 'Y2'], ['Y2', 'Y3'], ['Y2', 'Y4'], ['Y3', 'Y4'], ['Y0', 'E1'], ['E1', 'E2'], ['E2', 'P1'], ['P1', 'P2'], ['P2', 'P3'], ['P3', 'Q'], ['Q', 'Q2'],
+        ['Q2', 'P6'], ['P6', 'P7'], ['P6', 'P9'], ['P7', 'P9'], ['P7', 'P10'], ['P9', 'P10']] },
     FEEDER: { BF1: { x: 6.25, z: -1.0 }, BF2: { x: 6.25, z: -2.6 } },
     ZONE_A: { x0: -8.6, x1: -2.4, z0: -2.6, z1: 1.0 },
     ZONE_B: { x0: 1.2, x1: 5.6, z0: -3.4, z1: 0.0 }
@@ -39,13 +46,13 @@
   const hipPos = (cz, h) => V(L.BC.x + HIP[h][0] * L.HIP_DX, L.HIP_Y, cz + HIP[h][1] * L.HIP_DZ);
 
   const ROB = {
-    R1: { zone: 'A', base: [-6.8, 0.3], home: [-6.65, 1.35, 0.2], tool: 'torch', kind: 'weld', name: 'R1 weld robot' },
-    R2: { zone: 'A', base: [-4.4, 0.3], home: [-4.55, 1.35, 0.2], tool: 'torch', kind: 'weld', name: 'R2 weld robot' },
-    G1: { zone: 'A', base: [-5.6, -0.6], home: [-5.6, 1.4, -0.1], tool: 'rake', kind: 'grip', name: 'G1 gripper robot' },
-    G2: { zone: 'B', base: [2.7, -0.85], home: [2.55, 1.45, -1.25], tool: 'grip', kind: 'grip', name: 'G2 gripper robot' },
-    G3: { zone: 'B', base: [2.7, -2.75], home: [2.55, 1.45, -2.35], tool: 'grip', kind: 'grip', name: 'G3 gripper robot' },
-    B1: { zone: 'B', base: [4.45, -0.95], home: [4.15, 1.68, -1.25], tool: 'nut', kind: 'bolt', name: 'B1 bolt robot' },
-    B2: { zone: 'B', base: [4.45, -2.65], home: [4.15, 1.68, -2.35], tool: 'nut', kind: 'bolt', name: 'B2 bolt robot' }
+    R1: { zone: 'A', base: [-6.8, 0.3], home: [-6.65, 1.35, 0.2], tool: 'torch', kind: 'weld', name: 'R1, welder' },
+    R2: { zone: 'A', base: [-4.4, 0.3], home: [-4.55, 1.35, 0.2], tool: 'torch', kind: 'weld', name: 'R2, welder' },
+    G1: { zone: 'A', base: [-5.6, -0.6], home: [-5.6, 1.4, -0.1], tool: 'rake', kind: 'grip', name: 'G1, leg lifter' },
+    G2: { zone: 'B', base: [2.7, -0.85], home: [2.55, 1.45, -1.25], tool: 'grip', kind: 'grip', name: 'G2, leg placer' },
+    G3: { zone: 'B', base: [2.7, -2.75], home: [2.55, 1.45, -2.35], tool: 'grip', kind: 'grip', name: 'G3, leg placer' },
+    B1: { zone: 'B', base: [4.45, -0.95], home: [4.15, 1.68, -1.25], tool: 'nut', kind: 'bolt', name: 'B1, bolter' },
+    B2: { zone: 'B', base: [4.45, -2.65], home: [4.15, 1.68, -2.35], tool: 'nut', kind: 'bolt', name: 'B2, bolter' }
   };
 
   // ---------- tech walking graph ----------
@@ -599,8 +606,6 @@
   }
 
   // ---------- finished dogs ----------
-  const hireLine = w => w.pdogs.filter(x => x.st === 'walk' || x.st === 'line').sort((a, b) => a.slot - b.slot);
-  const slotX = idx => L.HIRE.x + Math.min(L.HIRE.max - 1, Math.max(0, idx)) * L.HIRE.dx;
   // free distance in front of a walking dog: other dogs, the tech, RD-01 (a dog stops rather than walk into someone)
   // gap from a point to a dog's footprint (0.42 m half length along its heading, 0.25 m half width)
   function rectGap(o, x, z) {
@@ -652,6 +657,7 @@
         end.body = null; end.state = 'gone'; end.t = 0;
       }
     }
+    const H = L.HIRE, R = L.ROAM;
     w.pdogs.forEach(d => {
       d.t += dt;
       const rel = w.out.ST5_Release;
@@ -663,46 +669,137 @@
       } else if (d.st === 'test') {
         d.v = 0.25; d.phase += dt * 9; d.ry = Math.sin(d.t * 1.6) * 0.5;
         if (d.t > 3.6) { d.st = 'ready'; d.t = 0; d.v = 0; d.ry = 0; }
-      } else if (d.st === 'ready') { if (rel) { d.st = 'walk'; d.t = 0; d.slot = w.hireCount++; d.route = null; } }
-      else if (d.st === 'walk' || d.st === 'leave') {
-        const H = L.HIRE, line = hireLine(w), idx = Math.min(H.max - 1, Math.max(0, line.indexOf(d)));
-        if (!d.route) {
-          // new dogs and the leaving dog use the aisle behind the line, so nobody walks through it
-          const tx = slotX(idx), x0 = Math.min(slotX(0), slotX(H.max - 1)) - 0.6, x1 = Math.max(slotX(0), slotX(H.max - 1)) + 0.6;
-          const inRow = Math.abs(d.z - H.z) < 0.2 && d.x > x0 && d.x < x1;
-          d.route = d.st === 'leave' ? [H.door, [H.door[0] + 1.5, H.door[1]]]
-            : inRow ? [[tx, H.z]] : [[d.x, H.aisle], [tx, H.aisle], [tx, H.z]];
-          d.tx = tx;
+      } else if (d.st === 'ready') { if (rel) { d.st = 'walk'; d.t = 0; d.route = null; } }
+      else if (d.st === 'walk') {
+        // down the aisle behind the line to the corner of the taped square
+        if (!d.route) d.route = [[d.x, H.aisle], [R.AP[0], H.aisle]];
+        if (steer(w, d, dt)) { d.route = null; d.st = 'queue'; d.v = 0; }
+      } else if (d.st === 'queue') {
+        // one dog checks in at a time. They come off the pad about a minute apart, so the wait is short
+        d.v = 0;
+        if (!w.pdogs.some(o => o !== d && (o.st === 'toCK' || o.st === 'checkin' || (o.st === 'queue' && o.id < d.id) || ((o.st === 'roam' || o.st === 'leave') && Math.hypot(o.x - R.CK[0], o.z - R.CK[1]) < 1.1)))) { d.st = 'toCK'; d.route = [R.CK]; }
+      } else if (d.st === 'toCK') {
+        if (steer(w, d, dt)) { d.st = 'checkin'; d.t = 0; d.ck = 0; d.route = null; d.v = 0; }
+      } else if (d.st === 'checkin') {
+        // face the team lead, sit, wave a paw at him, then go look around
+        d.v = 0;
+        if (d.tk) trick(w, d, dt);
+        else if (d.ck === 0) { if (face(w, d, Math.atan2(R.LEAD[0] - d.x, R.LEAD[1] - d.z), dt) || d.t > 8) { d.ck = 1; startTrick(w, d, 'sit'); } }
+        else if (d.ck === 1) { d.ck = 2; startTrick(w, d, 'paw'); }
+        else {
+          // the first few stay and explore until the shift resets. Once the floor is full, the next ones head out the door to their new job
+          d.leave = w.pdogs.filter(o => o.st === 'roam' && !o.leave).length >= L.ROAM.cap;
+          d.st = 'roam'; d.at = 'CK'; d.from = null; d.tgt = null; d.pause = 0.4; w.hired = (w.hired || 0) + 1;
         }
-        const [tx, tz] = d.route[0], dx = tx - d.x, dz = tz - d.z, dist = Math.hypot(dx, dz);
-        if (dist > 0.04) {
-          const head = Math.atan2(dx, dz), turn = angd(head, d.ry);
-          // waits for room to turn; after 4 s it turns anyway so two dogs can never lock each other up
-          if (Math.abs(turn) <= 0.6) d.tw = 0;
-          d.turnWait = Math.abs(turn) > 0.6 && (d.tw || 0) < 4 && !sweepFree(w, d);
-          const ry0 = d.ry;
-          if (d.turnWait) d.tw = (d.tw || 0) + dt; else d.ry += Math.sign(turn) * Math.min(Math.abs(turn), dt * 3);
-          // brake on the dog ahead and stop about 0.96 m center to center (slots are 1 m apart, a turning dog swings 0.5 m)
-          const room = clearAhead(w, d) - 0.66;
-          let blocked = room <= 0;
-          const vmax = blocked || Math.abs(turn) > 0.6 ? 0 : Math.min(0.8, dist * 1.2 + 0.12, room * 1.6 + 0.04);
-          d.v += (vmax - d.v) * Math.min(1, dt * 5);
-          let st = Math.min(dist, Math.max(0, d.v) * dt);
-          if (!dogMay(w, d.x, d.z, ry0, d.x + Math.sin(d.ry) * st, d.z + Math.cos(d.ry) * st, d.ry)) { d.ry = ry0; d.v = 0; st = 0; blocked = true; }
-          d.x += Math.sin(d.ry) * st; d.z += Math.cos(d.ry) * st; d.phase += (d.v * 9 + (Math.abs(turn) > 0.05 && !blocked && !d.turnWait ? 3 : 0)) * dt;
-        } else if (d.route.length > 1) d.route.shift();
-        else if (d.st === 'walk') { d.st = 'line'; d.v = 0; d.route = null; }
-        else d.st = 'gone';
-      } else if (d.st === 'line') {
-        const turn = angd(0, d.ry); if (Math.abs(turn) <= 0.3) d.tw = 0;
-        d.turnWait = Math.abs(turn) > 0.3 && (d.tw || 0) < 4 && !sweepFree(w, d);
-        if (d.turnWait) d.tw = (d.tw || 0) + dt; else { d.ry += Math.sign(turn) * Math.min(Math.abs(turn), dt * 2.5); if (Math.abs(turn) > 0.02) d.phase += dt * 4; }
-        const line = hireLine(w), idx = line.indexOf(d);
-        if (line.length > L.HIRE.max && idx === 0) { d.st = 'leave'; d.route = null; }
-        else if (Math.abs(d.x - slotX(idx)) > 0.1) { d.st = 'walk'; d.route = null; }
+      } else if (d.st === 'roam') roam(w, d, dt);
+      else if (d.st === 'leave') {
+        // out the door by the square (only when there are more dogs on the floor than the cap)
+        if (!d.route) d.route = [H.door, [H.door[0] + 1.5, H.door[1]]];
+        if (steer(w, d, dt)) d.st = 'gone';
       }
     });
     w.pdogs = w.pdogs.filter(d => d.st !== 'gone');
+  }
+
+  // ---------- finished dogs on the floor: steering, tricks and roaming ----------
+  // steer along d.route: turn in place when the turn is sharp (waits for room, 4 s at most), brake for whoever is ahead.
+  // True once the last point is reached. d.blk counts how long it has been stuck.
+  function steer(w, d, dt, vtop) {
+    const [tx, tz] = d.route[0], dx = tx - d.x, dz = tz - d.z, dist = Math.hypot(dx, dz);
+    if (dist > 0.04) {
+      const head = Math.atan2(dx, dz), turn = angd(head, d.ry);
+      if (Math.abs(turn) <= 0.6) d.tw = 0;
+      d.turnWait = Math.abs(turn) > 0.6 && (d.tw || 0) < 4 && !sweepFree(w, d);
+      const ry0 = d.ry;
+      if (d.turnWait) d.tw = (d.tw || 0) + dt; else d.ry += Math.sign(turn) * Math.min(Math.abs(turn), dt * 3);
+      // brake on the dog ahead and stop about 0.96 m center to center. Stuck 8 s (it never should be) it squeezes by
+      const room = (d.blk || 0) > 8 ? 9 : clearAhead(w, d) - 0.66;
+      let blocked = room <= 0;
+      const vmax = blocked || Math.abs(turn) > 0.6 ? 0 : Math.min(vtop || 0.8, dist * 1.2 + 0.12, room * 1.6 + 0.04);
+      d.v += (vmax - d.v) * Math.min(1, dt * 5);
+      let st = Math.min(dist, Math.max(0, d.v) * dt);
+      if (!dogMay(w, d.x, d.z, ry0, d.x + Math.sin(d.ry) * st, d.z + Math.cos(d.ry) * st, d.ry)) { d.ry = ry0; d.v = 0; st = 0; blocked = true; }
+      d.x += Math.sin(d.ry) * st; d.z += Math.cos(d.ry) * st; d.phase += (d.v * 9 + (Math.abs(turn) > 0.05 && !blocked && !d.turnWait ? 3 : 0)) * dt;
+      d.blk = (blocked || d.turnWait) && st < 1e-4 ? (d.blk || 0) + dt : 0;
+      return false;
+    }
+    if (d.route.length > 1) { d.route.shift(); return false; }
+    d.blk = 0;
+    return true;
+  }
+  // turn in place to heading h (waits for room like a turn on the way). True once it faces h
+  function face(w, d, h, dt) {
+    const turn = angd(h, d.ry);
+    if (Math.abs(turn) < 0.03) { d.tw = 0; d.turnWait = false; return true; }
+    d.turnWait = (d.tw || 0) < 4 && !sweepFree(w, d);
+    if (d.turnWait) d.tw = (d.tw || 0) + dt; else { d.ry += Math.sign(turn) * Math.min(Math.abs(turn), dt * 2.5); d.phase += dt * 4; }
+    return false;
+  }
+  // tricks are timed here so the screen and the tests see the same thing. spin turns the dog all the way around.
+  const TRK = { wag: 1.6, sit: 3.0, paw: 3.2, flop: 3.8, bow: 2.6, spin: 2.4 };
+  function startTrick(w, d, k) { d.tkn = (d.tkn || d.id) + 1; d.tk = { k, t: 0, n: d.tkn }; d.v = 0; }
+  function trick(w, d, dt) {
+    const k = d.tk.k; d.tk.t += dt;
+    if (k === 'spin') { d.ry = angd(d.ry + dt * 2 * PI / TRK.spin, 0); d.phase += dt * 7; }
+    if (d.tk.t >= TRK[k]) d.tk = null;
+  }
+  const rnd = w => (w.rand || Math.random)();
+  const RADJ = {};
+  L.ROAM.E.forEach(([a, b]) => { (RADJ[a] = RADJ[a] || []).push(b); (RADJ[b] = RADJ[b] || []).push(a); });
+  const ekey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+  // a dog claims the node it heads for and the edge it walks, so two dogs never walk one edge head on
+  // (a spot also counts as taken while any dog is still standing within 0.9 m of it)
+  const nodeTaken = (w, d, k) => w.pdogs.some(o => o !== d && ((o.st === 'roam' && (o.at === k || o.tgt === k)) || (o.y < 0.8 && Math.hypot(o.x - L.ROAM.N[k][0], o.z - L.ROAM.N[k][1]) < 0.9)));
+  const edgeTaken = (w, d, e) => w.pdogs.some(o => o !== d && o.st === 'roam' && o.edge === e);
+  // hops from each spot to the exit corner, so a dog on its way out heads downhill when it can
+  const RD = (() => { const d = { [L.ROAM.EXIT]: 0 }, q = [L.ROAM.EXIT]; while (q.length) { const n = q.shift(); (RADJ[n] || []).forEach(m => { if (!(m in d)) { d[m] = d[n] + 1; q.push(m); } }); } return d; })();
+  const PLAY = ['sit', 'paw', 'wag', 'flop', 'bow', 'spin'];
+  function roam(w, d, dt) {
+    const R = L.ROAM;
+    if (d.tgt) {
+      if (steer(w, d, dt, d.trot ? 1.25 : 0.8)) { d.at = d.tgt; d.tgt = null; d.edge = null; d.route = null; d.v = 0; d.trot = false; d.pause = 0.6 + rnd(w) * 2.2; arrive(w, d); return; }
+      // stuck behind someone for a bit: turn back if nobody took that spot
+      if (d.blk > 2.5 && d.from && !nodeTaken(w, d, d.from)) { const b = d.from; d.from = d.tgt; d.tgt = b; d.route = [R.N[b]]; d.blk = 0; }
+      return;
+    }
+    d.v = 0;
+    if (d.greet) return greet(w, d, dt);
+    if (d.tk) return trick(w, d, dt);
+    if ((d.pause -= dt) > 0) return;
+    if (d.leave && d.at === R.EXIT) { d.st = 'leave'; d.at = null; d.route = null; return; }
+    let opts = (RADJ[d.at] || []).filter(k => k !== 'CK' && !nodeTaken(w, d, k) && !edgeTaken(w, d, ekey(d.at, k)));
+    // on its way out it waits for the next spot toward the door (12 s at most, then it wanders off and tries again later)
+    if (d.leave) {
+      const dn = opts.filter(k => RD[k] < RD[d.at]);
+      if (dn.length) { opts = dn; d.lw = 0; } else if ((d.lw = (d.lw || 0) + 0.5) < 12) { d.pause = 0.5; return; } else d.lw = 0;
+    } else if (opts.length > 1) opts = opts.filter(k => k !== d.from);
+    if (!opts.length) { d.pause = 0.5; return; }
+    const k = opts[Math.floor(rnd(w) * opts.length) % opts.length];
+    d.from = d.at; d.tgt = k; d.edge = ekey(d.at, k); d.at = null; d.route = [R.N[k]]; d.trot = !d.leave && rnd(w) < 0.2; d.blk = 0;
+  }
+  // just got to a spot: say hi to a dog hanging out nearby, or do a trick, or just look around
+  function arrive(w, d) {
+    if (d.leave) return;
+    const pal = w.pdogs.find(o => o !== d && o.st === 'roam' && o.at && !o.leave && !o.greet && !o.tk && !((o.hiT || 0) > w.t) && Math.hypot(o.x - d.x, o.z - d.z) < 2.6);
+    if (pal && !((d.hiT || 0) > w.t) && rnd(w) < 0.85) {
+      const h = Math.atan2(pal.x - d.x, pal.z - d.z), a = rnd(w) < 0.5;
+      d.greet = { id: pal.id, h, seq: a ? ['bow', 'wag'] : ['wag', 'paw'], t: 0 };
+      pal.greet = { id: d.id, h: h + PI, seq: a ? ['wag', 'bow'] : ['paw', 'wag'], t: 0 };
+      d.hiT = pal.hiT = w.t + 25; pal.pause = 0; w.greets = (w.greets || 0) + 1;
+      return;
+    }
+    if (rnd(w) < 0.55) { const k = PLAY[Math.floor(rnd(w) * PLAY.length) % PLAY.length]; if (k !== 'spin' || sweepFree(w, d)) startTrick(w, d, k); }
+  }
+  // two dogs face each other and play: a bow, a wag, a paw
+  function greet(w, d, dt) {
+    const g = d.greet, pal = w.pdogs.find(o => o.id === g.id);
+    g.t += dt;
+    if (!pal || pal.st !== 'roam' || !pal.greet || pal.greet.id !== d.id) { d.greet = null; d.tk = null; d.pause = 0.5; return; }
+    if (d.tk) return trick(w, d, dt);
+    if (!g.faced) { if (face(w, d, g.h, dt) || g.t > 6) g.faced = true; else return; }
+    if (!pal.greet.faced && g.t < 6) return; // wait for the other dog to turn
+    if (g.seq.length) startTrick(w, d, g.seq.shift());
+    else { d.greet = null; d.pause = 0.8 + rnd(w); }
   }
 
   // ---------- zones (air bleed) ----------
@@ -800,5 +897,5 @@
     plc.v[tag] = 1; w.press[tag] = scans || 3; return true;
   }
 
-  DOG.Line = { L, ROB, SPOTS, NODES, EDGES, INSIDE, create, step, press, truth, route, techGo, techDo, techInside, zonePower, ttFront, ttInPos, slotPos, slotAtX, nestCenter, palletPos, palletAt, carrierAt, hipPos, say, ease };
+  DOG.Line = { TRK, L, ROB, SPOTS, NODES, EDGES, INSIDE, create, step, press, truth, route, techGo, techDo, techInside, zonePower, ttFront, ttInPos, slotPos, slotAtX, nestCenter, palletPos, palletAt, carrierAt, hipPos, say, ease };
 })(typeof window !== 'undefined' ? window : globalThis);

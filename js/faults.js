@@ -129,7 +129,7 @@
       if (g && g.crooked) high = true;
       parts.push(`${ST1_SLOT_NAMES[i]}: ${!g ? 'empty' : g.crooked ? 'sitting high at one end, not down on the locator' : 'down flat'}`);
     }
-    const warn = high && plc && !dogClear(w, plc) ? ' RD-01 is still working this nest, so hold the dog before reaching in.' : '';
+    const warn = high && plc && !dogClear(w, plc) ? ' The robot dog is still working this nest, so hold the dog before reaching in.' : '';
     return 'Load nest. ' + parts.join('. ') + '.' + warn;
   }
   function lookWeldNest(w) {
@@ -153,10 +153,10 @@
       hints: ['ST4 did not like the pallet. Something about the legs on it.', 'Find which pallet leg sensor is off, then go look at the pallet. It is inside zone B.', 'Lock out zone B, reseat the leg on its V-block, come out, reset and start.'] },
     spatter: { name: 'Spatter on the weld nest sensor', where: 'ST2', apply(w) { w.links.ST2_Nest_PX.dirty = 1; return { tag: 'ST2_Nest_PX' }; },
       fixed: w => !w.links.ST2_Nest_PX.dirty,
-      hints: ['The weld nest says it still has a part, but G1 took them all.', 'PX-201 is on with nothing there. Go look at it. It is inside zone A.', 'Lock out zone A and clean PX-201.'] },
+      hints: ['The weld nest says it still has a part, but G1 took them all.', 'PX-201 is on with nothing there. Go look at it. It is inside zone A.', 'Lock out zone A and clean the PX-201.'] },
     dustPE: { name: 'Dusty photo eye', where: 'PE', apply(w) { w.links.CV_PE_Mid.dirty = 1; return { tag: 'CV_PE_Mid' }; },
       fixed: w => !w.links.CV_PE_Mid.dirty,
-      hints: ['The conveyor stopped on a jam but nothing looks jammed.', 'PE-351 reads blocked. Look at it from between the zones, no lockout needed.', 'Clean the lens on PE-351, reset and start.'] },
+      hints: ['The conveyor stopped on a jam but nothing looks jammed.', 'PE-351 reads blocked. Look at it from between the zones, no lockout needed.', 'Clean the lens on the PE-351, reset and start.'] },
     looseTerm: { name: 'Loose terminal', where: 'IO', apply(w, r) { const tag = pick(IO.NOT_MADE, r); w.links[tag].looseSig = 1; return { tag }; },
       fixed: (w, c) => !w.links[c.tag].looseSig,
       hints: ['An input never came on. The sensor might be fine.', 'Compare the sensor LED with the module LED on the I/O tab. If the sensor is on and the module is off, the problem is between them.', 'Meter the terminal at the I/O box and tighten the loose one.'] },
@@ -187,9 +187,9 @@
     const devs = spotDevices(s);
     if (s === 'ST1') {
       add('look:nest', 'Look at the load nest', 'Look', !busy, 'Busy');
-      if (!plc.v.HMI_DogHold) add('holddog', 'Hold RD-01 so I can reach in', 'Fix', !busy, 'Busy');
-      else add('releasedog', 'Let RD-01 go back to work', 'Run', !busy, 'Busy');
-      for (let i = 0; i < 4; i++) add('reseat10:' + i, `Reseat ${ST1_SLOT_NAMES[i]}`, 'Fix', !busy && dogClear(w, plc), 'RD-01 is working the nest. Hold the dog from the HMI first.');
+      if (!plc.v.HMI_DogHold) add('holddog', 'Hold the robot dog so I can reach in', 'Fix', !busy, 'Busy');
+      else add('releasedog', 'Let the robot dog go back to work', 'Run', !busy, 'Busy');
+      for (let i = 0; i < 4; i++) add('reseat10:' + i, `Reseat ${ST1_SLOT_NAMES[i]}`, 'Fix', !busy && dogClear(w, plc), 'The robot dog is working the nest. Hold the dog from the HMI first.');
       add('press10', 'Press both start buttons', 'Run', !busy, 'Busy');
     }
     if (s === 'ST2') add('look:weldnest', 'Look at the weld nest', 'Look', !busy, 'Busy');
@@ -273,8 +273,8 @@
         note(w, !g ? 'Nothing in that slot.' : g.shifted ? `Set the leg in slot ${+arg + 1} back on its V-block.` : `Leg in slot ${+arg + 1} was already in place.`);
         if (g) g.shifted = 0;
       });
-      case 'holddog': return T(TM.holddog, () => { plc.v.HMI_DogHold = 1; note(w, 'Hit HOLD DOG. RD-01 stops once it finishes what it is doing.'); });
-      case 'releasedog': return T(TM.releasedog, () => { plc.v.HMI_DogHold = 0; note(w, 'Released RD-01. It goes back to work.'); });
+      case 'holddog': return T(TM.holddog, () => { plc.v.HMI_DogHold = 1; note(w, 'Hit HOLD DOG. The robot dog stops once it finishes what it is doing.'); });
+      case 'releasedog': return T(TM.releasedog, () => { plc.v.HMI_DogHold = 0; note(w, 'Released the robot dog. It goes back to work.'); });
       case 'press10': return T(TM.press10, () => { w.press.ST1_L = 1; w.press.ST1_R = 1; setTimeoutSim(w, 0.6, () => { delete w.press.ST1_L; delete w.press.ST1_R; }); });
       case 'loto': return T(TM.loto, () => lotoStep(w, plc, arg, arg2));
       case 'gate': return T(TM.gate, () => gateStep(w, plc, arg, arg2));
