@@ -27,13 +27,19 @@
     BODY_Y: 1.5, HIP_Y: 1.42, HIP_DX: 0.2, HIP_DZ: 0.26,
     PAD: { x: 3.6, z: 1.75 },
     HIRE: { x: 10.25, z: 1.6, dx: -1.0, max: 3, aisle: 2.4, door: [11.6, 2.2], sq: [7.82, 0.42, 10.76, 3.36] }, // slot 0 sits by the door, so the oldest dog walks straight out. sq = the taped square [x0, z0, x1, z1] (round 5: one square, no slot boxes)
-    // round 6: finished dogs check in at CK in the taped square (facing the team lead), then roam these spots until the shift resets.
+    // round 6: finished dogs check in at CK in the taped square (facing the Maintenance Group Lead), then roam these spots until the shift resets.
     // AP is the corner of the aisle they wait at. The spots and paths stay off Nic's walkways, the aisle, RD-01's corner and the AGV lane
     ROAM: { CK: [8.6, 1.5], AP: [8.6, 2.4], LEAD: [10.15, -0.2], cap: 7, EXIT: 'E1',
       N: { CK: [8.6, 1.5], Y0: [8.9, 0.25], Y1: [8.5, -1.4], Y2: [9.1, -3.0], Y3: [7.9, -4.3], Y4: [9.6, -4.4], E1: [10.1, 1.4], E2: [9.7, 3.8],
         P1: [8.6, 4.6], P2: [6.6, 4.9], P3: [5.2, 4.25], Q: [2.45, 4.25], Q2: [1.75, 5.35], P6: [-0.3, 5.05], P7: [-2.7, 4.7], P9: [-1.2, 6.05], P10: [-3.1, 6.05] },
       E: [['CK', 'Y0'], ['CK', 'E1'], ['Y0', 'Y1'], ['Y1', 'Y2'], ['Y2', 'Y3'], ['Y2', 'Y4'], ['Y3', 'Y4'], ['Y0', 'E1'], ['E1', 'E2'], ['E2', 'P1'], ['P1', 'P2'], ['P2', 'P3'], ['P3', 'Q'], ['Q', 'Q2'],
         ['Q2', 'P6'], ['P6', 'P7'], ['P6', 'P9'], ['P7', 'P9'], ['P7', 'P10'], ['P9', 'P10']] },
+    // round 8: the Maintenance Group Lead walks the dogs' roam paths too, plus three spots of his own: home (LH) by the
+    // new hire square, the plant (LP) and the fish tank on the front walk (LT). He never goes to CK, that's the new dogs' spot
+    // LF is where he steps off the front walk to wait for the one-lane stretch by the door (E1, E2) to clear
+    LEADW: { home: 'LH', v: 0.95, ry: -0.25, N: { LH: [10.15, -0.2], LP: [9.6, -1.75], LT: [4.55, 5.85], LF: [8.0, 3.85] },
+      E: [['LH', 'Y0'], ['LH', 'E1'], ['LH', 'LP'], ['LP', 'Y1'], ['LT', 'P3'], ['LF', 'E2'], ['LF', 'P2']],
+      touch: { LP: { p: [10.3, -2.2], bits: ['plant'] }, LT: { p: [3.6, 5.4], bits: ['knock', 'fish'] } } },
     FEEDER: { BF1: { x: 6.25, z: -1.0 }, BF2: { x: 6.25, z: -2.6 } },
     ZONE_A: { x0: -8.6, x1: -2.4, z0: -2.6, z1: 1.0 },
     ZONE_B: { x0: 1.2, x1: 5.6, z0: -3.4, z1: 0.0 }
@@ -142,6 +148,8 @@
       arm: { tip: V(0, 0, 0), from: null, to: null, el: 0, d: 0, grip: 0, stow: 1 }, state: 'idle', battery: 100, pressL: 0, pressR: 0, waitMsg: '', look: 0 };
     stowTip(w.dog); w.dog.arm.tip = Object.assign({}, w.dog.arm.stowP);
     w.tech = { x: SPOTS.BENCH[0], z: SPOTS.BENCH[1], ry: SPOTS.BENCH[2], v: 0, phase: 0, spot: 'BENCH', path: [], dest: 'BENCH', busy: 0, act: null, work: null, reach: 0 };
+    const LH = L.LEADW.N.LH;
+    w.lead = { x: LH[0], z: LH[1], ry: L.LEADW.ry, v: 0, phase: 0, at: 'LH', from: null, tgt: null, edge: null, route: null, pause: 3, bit: null, bt: 0, seed: 0, bag: [], hold: 0, face: null, next: null, legs: 0, goal: null, wander: 0, home: 0, hiT: 0, bits: 0, trips: 0 };
     return w;
   }
   function zone() { return { disc: 1, lock: 0, tag: 0, air: 1, airP: 90, gate: 1, tried: 0, estop: 0, lockedAt: 0 }; }
@@ -638,12 +646,14 @@
     const look = (x, z, r) => { const rx = x - d.x, rz = z - d.z, f = rx * hx + rz * hz, side = Math.abs(rx * hz - rz * hx); if (f > 0 && side < 0.3 + r) m = Math.min(m, f - r); };
     w.pdogs.forEach(o => { if (o !== d && o.st !== 'wake' && o.st !== 'hop') look(o.x, o.z, 0.3); });
     look(w.dog.x, w.dog.z, 0.3);
+    if (w.lead && d !== w.lead) look(w.lead.x, w.lead.z, 0.26);
     return Math.min(m, techAhead(d, w.tech));
   }
   // a dog turning in place swings its corners out to about 0.5 m, so it holds the turn until that circle is clear
   function sweepFree(w, d) {
     const near = o => rectGap(o, d.x, d.z) < 0.5;
     if (Math.hypot(w.tech.x - d.x, w.tech.z - d.z) < 0.9) return false;
+    if (w.lead && d !== w.lead && Math.hypot(w.lead.x - d.x, w.lead.z - d.z) < 0.9) return false;
     return !w.pdogs.some(o => o !== d && o.y < 0.8 && o.st !== 'wake' && o.st !== 'hop' && !(o.turnWait && o.id > d.id) && near(o));
   }
   function pdogs(w, dt) {
@@ -681,11 +691,15 @@
       } else if (d.st === 'toCK') {
         if (steer(w, d, dt)) { d.st = 'checkin'; d.t = 0; d.ck = 0; d.route = null; d.v = 0; }
       } else if (d.st === 'checkin') {
-        // face the team lead, sit, wave a paw at him, then go look around
+        // face the Maintenance Group Lead, sit, wave a paw at him, then go look around
         d.v = 0;
         if (d.tk) trick(w, d, dt);
-        else if (d.ck === 0) { if (face(w, d, Math.atan2(R.LEAD[0] - d.x, R.LEAD[1] - d.z), dt) || d.t > 8) { d.ck = 1; startTrick(w, d, 'sit'); } }
-        else if (d.ck === 1) { d.ck = 2; startTrick(w, d, 'paw'); }
+        else if (d.ck === 0) {
+          // round 8: he walks the shop now. The new dog waits for him to get back to his spot (25 s at most), then faces him
+          const G = w.lead, there = !G || d.t > 25 || (!G.tgt && G.face == null && (G.at === L.LEADW.home || !G.coming));
+          if (there && (face(w, d, G ? Math.atan2(G.x - d.x, G.z - d.z) : Math.atan2(R.LEAD[0] - d.x, R.LEAD[1] - d.z), dt) || d.t > 33)) { d.ck = 1; startTrick(w, d, 'sit'); }
+        }
+        else if (d.ck === 1) { d.ck = 2; startTrick(w, d, 'paw'); leadHi(w, d); }
         else {
           // the first few stay and explore until the shift resets. Once the floor is full, the next ones head out the door to their new job
           d.leave = w.pdogs.filter(o => o.st === 'roam' && !o.leave).length >= L.ROAM.cap;
@@ -749,8 +763,12 @@
   const ekey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
   // a dog claims the node it heads for and the edge it walks, so two dogs never walk one edge head on
   // (a spot also counts as taken while any dog is still standing within 0.9 m of it)
-  const nodeTaken = (w, d, k) => w.pdogs.some(o => o !== d && ((o.st === 'roam' && (o.at === k || o.tgt === k)) || (o.y < 0.8 && Math.hypot(o.x - L.ROAM.N[k][0], o.z - L.ROAM.N[k][1]) < 0.9)));
-  const edgeTaken = (w, d, e) => w.pdogs.some(o => o !== d && o.st === 'roam' && o.edge === e);
+  // (the Maintenance Group Lead claims spots and paths the same way, and the dogs respect his)
+  const ALLN = Object.assign({}, L.ROAM.N, L.LEADW.N);
+  const inLane = d => !!(d.at && LANE[d.at]) || !!(d.from && LANE[d.from] && d.tgt);
+  const leadOn = (w, d, k) => { const G = w.lead; return !!G && d !== G && (G.at === k || G.tgt === k || (!!G.res && G.res.includes(k)) || (!!G.req && w.t - G.reqT < 1 && !!LANE[k] && !inLane(d)) || Math.hypot(G.x - ALLN[k][0], G.z - ALLN[k][1]) < 0.9); };
+  const nodeTaken = (w, d, k) => leadOn(w, d, k) || w.pdogs.some(o => o !== d && ((o.st === 'roam' && (o.at === k || o.tgt === k)) || (o.y < 0.8 && Math.hypot(o.x - ALLN[k][0], o.z - ALLN[k][1]) < 0.9)));
+  const edgeTaken = (w, d, e) => (!!w.lead && d !== w.lead && (w.lead.edge === e || (!!w.lead.res && e.split('|').every(k => w.lead.res.includes(k))))) || w.pdogs.some(o => o !== d && o.st === 'roam' && o.edge === e);
   // hops from each spot to the exit corner, so a dog on its way out heads downhill when it can
   const RD = (() => { const d = { [L.ROAM.EXIT]: 0 }, q = [L.ROAM.EXIT]; while (q.length) { const n = q.shift(); (RADJ[n] || []).forEach(m => { if (!(m in d)) { d[m] = d[n] + 1; q.push(m); } }); } return d; })();
   const PLAY = ['sit', 'paw', 'wag', 'flop', 'bow', 'spin'];
@@ -764,6 +782,7 @@
     }
     d.v = 0;
     if (d.greet) return greet(w, d, dt);
+    if (d.greetL) return greetLead(w, d, dt);
     if (d.tk) return trick(w, d, dt);
     if ((d.pause -= dt) > 0) return;
     if (d.leave && d.at === R.EXIT) { d.st = 'leave'; d.at = null; d.route = null; return; }
@@ -788,7 +807,21 @@
       d.hiT = pal.hiT = w.t + 25; pal.pause = 0; w.greets = (w.greets || 0) + 1;
       return;
     }
+    const G = w.lead;
+    if (G && !G.tgt && !G.bit && G.face == null && !(G.hiT > w.t) && !((d.hiT || 0) > w.t) && Math.hypot(G.x - d.x, G.z - d.z) < 2.8 && rnd(w) < 0.6) {
+      // the Maintenance Group Lead is standing close by: face him and show off a little, he nods back
+      d.greetL = { h: Math.atan2(G.x - d.x, G.z - d.z), seq: rnd(w) < 0.5 ? ['wag', 'paw'] : ['bow', 'wag'], t: 0 };
+      d.hiT = w.t + 30; G.hiT = w.t + 20; w.leadGreets = (w.leadGreets || 0) + 1;
+      return;
+    }
     if (rnd(w) < 0.55) { const k = PLAY[Math.floor(rnd(w) * PLAY.length) % PLAY.length]; if (k !== 'spin' || sweepFree(w, d)) startTrick(w, d, k); }
+  }
+  function greetLead(w, d, dt) {
+    const g = d.greetL; g.t += dt;
+    if (d.tk) return trick(w, d, dt);
+    if (!g.faced) { if (face(w, d, g.h, dt) || g.t > 6) { g.faced = true; leadHi(w, d); } else return; }
+    if (g.seq.length) startTrick(w, d, g.seq.shift());
+    else { d.greetL = null; d.pause = 0.8 + rnd(w); }
   }
   // two dogs face each other and play: a bow, a wag, a paw
   function greet(w, d, dt) {
@@ -801,6 +834,111 @@
     if (g.seq.length) startTrick(w, d, g.seq.shift());
     else { d.greet = null; d.pause = 0.8 + rnd(w); }
   }
+
+  // ---------- round 8: the Maintenance Group Lead walks the shop ----------
+  // He walks the dogs' roam paths plus his own three spots, claims spots and paths like a dog does, brakes for whoever
+  // is ahead, and never sets foot on Nic's walkways, the new-hire aisle or inside a fence. Every few stops he heads home,
+  // and when a new dog is on its way to check in he heads home for it. At a stop he does one of his bits; at the plant
+  // or the tank he turns to it and touches it. Bits are timed here so the screen and the tests see the same thing.
+  const LBIT = { look: 5.2, radio: 5, watch: 3.8, beard: 4.4, tap: 4.2, stretch: 3.8, shrug: 2.6, nod: 3, hi: 3.4,
+    sway: 6.4, robot: 6.2, sprinkler: 5.6, guitar: 5.4, chicken: 5.6, robotarm: 6.4, plant: 5.6, knock: 5.2, fish: 5.2 };
+  const LGEN = ['look', 'radio', 'watch', 'beard', 'tap', 'stretch', 'shrug', 'nod', 'sway', 'robot', 'sprinkler', 'guitar', 'chicken', 'robotarm'];
+  const LADJ = {};
+  L.ROAM.E.concat(L.LEADW.E).forEach(([a, b]) => { if (a === 'CK' || b === 'CK' || ekey(a, b) === 'E1|Y0' || ekey(a, b) === 'E2|P1') return; (LADJ[a] = LADJ[a] || []).push(b); (LADJ[b] = LADJ[b] || []).push(a); });
+  // the stretch from his home to the front walk (E1, E2) is one lane the dogs use too. He waits off to the side (home or LF),
+  // asks the dogs to keep out of it (the ones in there walk on out), then holds the whole stretch while he walks it and
+  // never stops in it, so he and a dog never end up nose to nose in there with nowhere to go
+  const LANE = { E1: 1, E2: 1 };
+  const RUNS = { LH: ['E1', 'E2', 'LF'], LF: ['E2', 'E1', 'LH'] };
+  const runFree = (w, G, from) => { const r = RUNS[from]; return !!r && r.every((k, i) => (k === L.LEADW.home || !nodeTaken(w, G, k)) && !edgeTaken(w, G, ekey(i ? r[i - 1] : from, k))); };
+  const CALL = { walk: 1, queue: 1, toCK: 1, checkin: 1 };
+  // each trip out he picks somewhere to go (the tank and the plant come up most), walks there, pokes around a stop or two, then heads home
+  const LGO = ['LT', 'LP', 'LT', 'LT', 'Y4', 'Y3', 'P10', 'P9', 'Q2', 'P7', 'P6', 'P2'];
+  const HOPS = {};
+  const hops = g => HOPS[g] || (HOPS[g] = (() => { const d = { [g]: 0 }, q = [g]; while (q.length) { const n = q.shift(); (LADJ[n] || []).forEach(m => { if (!(m in d)) { d[m] = d[n] + 1; q.push(m); } }); } return d; })());
+  function startLeadBit(w, G, k) { G.bit = k; G.bt = 0; G.bits++; G.seed = rnd(w); }
+  function pickLeadBit(w, G) {
+    if (!G.bag.length) { G.bag = LGEN.slice(); for (let i = G.bag.length - 1; i > 0; i--) { const j = Math.floor(rnd(w) * (i + 1)) % (i + 1); [G.bag[i], G.bag[j]] = [G.bag[j], G.bag[i]]; } if (G.bag[G.bag.length - 1] === G.last) G.bag.unshift(G.bag.pop()); }
+    return (G.last = G.bag.pop());
+  }
+  // a dog waves at him: he looks over and nods (cuts in over a bit, but never stops a walk)
+  function leadHi(w, d) {
+    const G = w.lead; if (!G || G.tgt) return;
+    startLeadBit(w, G, 'hi'); G.seed = Math.max(-0.9, Math.min(0.9, angd(Math.atan2(d.x - G.x, d.z - G.z), G.ry)));
+    G.pause = Math.max(G.pause, 1);
+  }
+  function leadStep(w, dt) {
+    const G = w.lead, LW = L.LEADW;
+    // while you watch him face to face he stops and talks to you, but only for a bit and never in the one-lane stretch,
+    // so leaving the camera on him can't park him in anyone's way. The camera keeps following once he walks on.
+    G.holdT = G.hold ? (G.holdT || 0) + dt : 0;
+    const hold = G.hold && G.holdT < 12 && !G.run && !G.res && !G.req;
+    if (G.bit) { G.bt += dt; if (G.bt >= LBIT[G.bit]) { G.bit = null; G.pause = Math.max(G.pause, 0.6 + rnd(w) * 1.6); } }
+    // a new dog is on its way to check in and he is close enough to get back for it (the next stop over)
+    const near = hops(LW.home)[G.tgt || G.at];
+    G.coming = w.pdogs.some(d => CALL[d.st]) && (G.coming || near <= 1);
+    const call = G.coming;
+    if (G.tgt) {
+      if (hold) { G.v = 0; return; }
+      const x0 = G.x, z0 = G.z, ph0 = G.phase;
+      const done = steer(w, G, dt, LW.v);
+      G.phase = ph0 + Math.hypot(G.x - x0, G.z - z0) / 0.6 * PI + (G.turnWait || G.v > 0.05 ? 0 : dt * 2);
+      if (done) {
+        G.at = G.tgt; G.tgt = null; G.edge = null; G.route = null; G.legs++;
+        // walking the one-lane stretch: straight on to the next spot, no stopping
+        if (G.run) { if (G.run.length) { leadGo(G, G.run.shift()); return; } G.run = null; G.res = null; }
+        G.v = 0;
+        if (G.at === LW.home) { G.face = LW.ry; G.pause = 3 + rnd(w) * 6; if (G.home || G.goal === LW.home) G.goal = null; G.home = 0; G.trips++; if (!G.coming && rnd(w) < 0.85) G.next = pickLeadBit(w, G); }
+        else {
+          const T = LW.touch[G.at], there = G.at === G.goal;
+          G.pause = 0.8 + rnd(w) * 2.4;
+          if (there) { G.goal = null; G.wander = 1 + Math.floor(rnd(w) * 3); }
+          else if (!G.goal && !G.home && --G.wander <= 0) G.home = 1;
+          if (T && !G.coming && (there || rnd(w) < 0.3)) { G.face = Math.atan2(T.p[0] - G.x, T.p[1] - G.z); G.next = T.bits[Math.floor(rnd(w) * T.bits.length) % T.bits.length]; }
+          else if (!G.coming && rnd(w) < (there ? 0.9 : 0.6)) G.next = pickLeadBit(w, G);
+        }
+        return;
+      }
+      // stuck behind a dog for a bit: turn back if nobody took the spot he came from (not in the one-lane stretch, he waits there)
+      if (G.blk > 2.5 && !G.run && G.from && !nodeTaken(w, G, G.from)) { const b = G.from; G.from = G.tgt; G.tgt = b; G.edge = ekey(G.from, b); G.route = [ALLN[b]]; G.blk = 0; }
+      return;
+    }
+    G.v = 0;
+    if (G.face != null) {
+      const turn = angd(G.face, G.ry);
+      if (Math.abs(turn) > 0.02) { G.ry += Math.sign(turn) * Math.min(Math.abs(turn), dt * 2.4); G.phase += dt * 3; return; }
+      G.face = null;
+    }
+    if (G.next) { startLeadBit(w, G, G.next); G.next = null; }
+    if (G.bit || hold) return;
+    // a new dog is checking in: he stays put and watches (it faces him, sits, waves a paw, he nods back)
+    if (w.pdogs.some(d => d.st === 'checkin')) { G.pause = Math.max(G.pause, 0.5); G.req = 0; return; }
+    if ((G.pause -= dt) > 0) return;
+    // a new dog on its way to check in: head home and wait for it there
+    if (call && G.at === LW.home) { G.pause = 0.5; G.req = 0; G.rw = 0; return; }
+    if (G.at === LW.home && !G.goal) G.goal = LGO[Math.floor(rnd(w) * LGO.length) % LGO.length];
+    const goal = call || G.home ? LW.home : G.goal;
+    let opts = (LADJ[G.at] || []).filter(k => LANE[k] ? runFree(w, G, G.at) : !nodeTaken(w, G, k) && !edgeTaken(w, G, ekey(G.at, k)));
+    // his way goes through the one-lane stretch and it's busy: ask the dogs to clear it while he waits here (20 s at most)
+    const wantLane = goal && (LADJ[G.at] || []).some(k => LANE[k] && hops(goal)[k] < hops(goal)[G.at]);
+    if (wantLane && !opts.some(k => LANE[k])) {
+      if ((G.rw = (G.rw || 0) + 0.5) < 20) { G.req = 1; G.reqT = w.t; G.pause = 0.5; return; }
+      G.req = 0; G.rw = 0; if (goal === G.goal) { G.goal = null; G.wander = 1; } else { G.home = 0; G.wander = 2; }
+    } else { G.req = 0; G.rw = 0; }
+    if (goal) {
+      // toward the goal; if the way is taken, wait a little, then give up on that goal (dogs are hanging out there) and wander
+      // (after 3 s a sideways step that gets no further away is fine too)
+      const D = hops(goal), dn = opts.filter(k => D[k] < D[G.at]), side = opts.filter(k => D[k] <= D[G.at] && k !== G.from);
+      if (dn.length) { opts = dn; G.gw = 0; }
+      else if ((G.gw || 0) >= 3 && side.length) { opts = side; G.gw = 0; }
+      else if ((G.gw = (G.gw || 0) + 0.5) < 14) { G.pause = 0.5; return; } else { G.gw = 0; if (goal === G.goal) { G.goal = null; G.wander = 1; } }
+    } else if (opts.length > 1) opts = opts.filter(k => k !== G.from);
+    if (!opts.length) { G.pause = 0.5; return; }
+    const k = opts[Math.floor(rnd(w) * opts.length) % opts.length];
+    if (LANE[k]) { G.res = RUNS[G.at].slice(); G.run = G.res.slice(1); }
+    leadGo(G, k);
+  }
+  function leadGo(G, k) { G.req = 0; G.rw = 0; G.from = G.at; G.tgt = k; G.edge = ekey(G.at, k); G.at = null; G.route = [ALLN[k]]; G.blk = 0; }
 
   // ---------- zones (air bleed) ----------
   function zones(w, dt) {
@@ -889,6 +1027,7 @@
     Object.keys(w.rob).forEach(k => robot(w, w.rob[k], dt, plc));
     dogStep(w, dt, plc);
     pdogs(w, dt);
+    if (w.lead) leadStep(w, dt);
     techStep(w, dt);
     if (plc.v.Dogs_Built) w.counters.built = plc.v.Dogs_Built.ACC;
   }
@@ -897,5 +1036,5 @@
     plc.v[tag] = 1; w.press[tag] = scans || 3; return true;
   }
 
-  DOG.Line = { TRK, L, ROB, SPOTS, NODES, EDGES, INSIDE, create, step, press, truth, route, techGo, techDo, techInside, zonePower, ttFront, ttInPos, slotPos, slotAtX, nestCenter, palletPos, palletAt, carrierAt, hipPos, say, ease };
+  DOG.Line = { TRK, LBIT, LGEN, LADJ, L, ROB, SPOTS, NODES, EDGES, INSIDE, create, step, press, truth, route, techGo, techDo, techInside, zonePower, ttFront, ttInPos, slotPos, slotAtX, nestCenter, palletPos, palletAt, carrierAt, hipPos, say, ease };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -165,6 +165,142 @@
       form: [['intro', 0, 'arp', 1, 1, 0, ''], ['intro', 0, 'arp16', 0, 1, 0, 'rise'], ['a', 1, 'arp16', 0, 2, 0, 'drop hit'], ['a', 1, 'gate', 1, 2, 0, 'drop'], ['b', 2, 'stab', 1, 2, 'crush', 'drop'],
         ['intro', 0, 'arp16', 1, 0, 0, 'rise'], ['a', 1, 'gate', 0, 2, 0, 'drop hit'], ['b', 2, 'stab', 1, 2, 'crush', 'drop'], ['out', 0, 'sparse', 1, 1, 0, '']]
     },
+    // ---------- round 8: eight more for the rotation, same recipe, same inspirations ----------
+    {
+      // after C418: a music box over felt chords, D major with the bright lydian fourth, a pond at closing time
+      name: 'Lily Pad', bpm: 66, lv: 1.9, laps: 1, swing: 0, echo: 0.75, lead: 'mbox', comp: 'felt', bass: 'felt', rhy: 'still', drops: 0.3, bubbles: 0.15, pad: 0.6, tape: 1,
+      scale: [62, 64, 66, 69, 71, 73, 74, 76, 78, 81], end: [66, 69, 74, 78],
+      ch: {
+        Dmaj9: { b: 38, v: [54, 57, 61, 64] }, G69: { b: 43, v: [55, 59, 62, 64] }, Bm11: { b: 47, v: [54, 57, 62, 64] },
+        Em9: { b: 40, v: [55, 59, 62, 66] }, Asus: { b: 45, v: [57, 62, 64, 69] }
+      },
+      sec: {
+        intro: ['Dmaj9', 'Dmaj9', 'G69', 'G69'],
+        a: ['Dmaj9', 'Dmaj9', 'Bm11', 'Bm11', 'G69', 'G69', 'Asus', 'Asus'],
+        b: ['Em9', 'Em9', 'G69', 'G69', 'Bm11', 'Bm11', 'Asus', 'Asus'],
+        out: ['G69', 'Asus', 'Dmaj9', 'Dmaj9']
+      },
+      form: [['intro', 0, 'drift'], ['a', 1, 'felt'], ['b', 2, 'drift', 1], ['out', 0, 'drift', 1]]
+    },
+    {
+      // trip-hop after Portishead: a slow swung break, vinyl dust, electric piano, a vibraphone in a cold room
+      name: 'Bubble Wrap', bpm: 80, lv: 0.6, laps: 1, swing: 0.1, echo: 0.75, lead: 'vibe', comp: 'ep', bass: 'sub', rhy: 'slow', drops: 0.2, bubbles: 0.1, drums: 'break', pad: 0.5, crackle: 1,
+      scale: [60, 62, 63, 65, 67, 68, 70, 72, 74, 75], end: [60, 63, 67, 72],
+      ch: {
+        Cm9: { b: 36, v: [55, 58, 62, 63] }, Abmaj7: { b: 44, v: [56, 60, 63, 67] }, Fm9: { b: 41, v: [56, 60, 63, 67] },
+        G7b9: { b: 43, v: [53, 56, 59, 62], s: [7, 11, 2, 5, 8] }, Ebmaj7: { b: 39, v: [55, 58, 62, 63] }, Dm7b5: { b: 38, v: [53, 56, 60, 62] }
+      },
+      sec: {
+        intro: ['Cm9', 'Cm9', 'Abmaj7', 'G7b9'],
+        a: ['Cm9', 'Cm9', 'Abmaj7', 'Abmaj7', 'Fm9', 'Fm9', 'G7b9', 'G7b9'],
+        b: ['Ebmaj7', 'Ebmaj7', 'Dm7b5', 'G7b9', 'Cm9', 'Abmaj7', 'Fm9', 'G7b9'],
+        out: ['Cm9', 'Abmaj7', 'Cm9', 'Cm9']
+      },
+      form: [['intro', 0, 'sparse', 0, 1], ['a', 1, 'stab', 0, 2], ['b', 2, 'block', 1, 2], ['out', 0, 'sparse', 1, 1]]
+    },
+    {
+      // after C418: glass vibraphone over chords that drift in, an old screensaver left running in an empty office
+      name: 'Screensaver', bpm: 70, lv: 1.5, laps: 1, swing: 0, echo: 0.75, lead: 'vibe', comp: 'felt', bass: 'felt', rhy: 'still', drops: 0.25, bubbles: 0.25, pad: 0.8, tape: 1,
+      scale: [63, 65, 68, 70, 72, 75, 77, 80, 82, 84], end: [63, 68, 72, 75],
+      ch: {
+        Abmaj9: { b: 44, v: [55, 60, 63, 70] }, Dbmaj7: { b: 37, v: [53, 56, 60, 67] }, Fm11: { b: 41, v: [56, 58, 60, 63] },
+        Ebsus: { b: 39, v: [56, 58, 63, 65] }, Cm7: { b: 36, v: [55, 58, 63, 67] }, Bbm9: { b: 46, v: [56, 60, 61, 65] }
+      },
+      sec: {
+        intro: ['Abmaj9', 'Abmaj9', 'Dbmaj7', 'Dbmaj7'],
+        a: ['Abmaj9', 'Abmaj9', 'Fm11', 'Fm11', 'Dbmaj7', 'Dbmaj7', 'Ebsus', 'Ebsus'],
+        b: ['Bbm9', 'Bbm9', 'Cm7', 'Cm7', 'Dbmaj7', 'Dbmaj7', 'Ebsus', 'Ebsus'],
+        out: ['Dbmaj7', 'Ebsus', 'Abmaj9', 'Abmaj9']
+      },
+      form: [['intro', 0, 'drift'], ['a', 1, 'drift'], ['b', 2, 'felt', 1], ['out', 0, 'drift', 1]]
+    },
+    {
+      // walking speed after C418's warmer ones: plucked glass over brushes, a bouncing bass, one borrowed chord
+      name: 'Kelp Forest', bpm: 96, lv: 0.85, laps: 1, swing: 0.12, echo: 0.5, lead: 'pluck', comp: 'ep', bass: 'bounce', rhy: 'mid', drops: 0.15, bubbles: 0.15, drums: 'brush', pad: 0.45, tape: 1,
+      scale: [67, 69, 71, 74, 76, 78, 79, 81, 83, 86], end: [67, 71, 74, 79],
+      ch: {
+        Gmaj9: { b: 43, v: [54, 57, 59, 62] }, Em9: { b: 40, v: [55, 59, 62, 66] }, Cmaj9: { b: 36, v: [55, 59, 62, 64] },
+        D6: { b: 38, v: [54, 57, 59, 62] }, Am7: { b: 45, v: [55, 60, 64, 67] }, Bm7: { b: 47, v: [54, 57, 62, 66] }, Bb9: { b: 46, v: [53, 56, 60, 62], s: [10, 2, 5, 0, 8] }
+      },
+      sec: {
+        intro: ['Gmaj9', 'Cmaj9', 'Gmaj9', 'Cmaj9'],
+        a: ['Gmaj9', 'Em9', 'Cmaj9', 'D6', 'Gmaj9', 'Bm7', 'Am7', 'D6'],
+        b: ['Cmaj9', 'Bm7', 'Am7', 'Em9', 'Cmaj9', 'D6', 'Bb9', 'D6'],
+        out: ['Cmaj9', 'D6', 'Gmaj9', 'Gmaj9']
+      },
+      form: [['intro', 0, 'sparse', 0, 1], ['a', 1, 'stab', 0, 2], ['b', 2, 'arp', 1, 2], ['a', 1, 'block', 0, 2], ['out', 0, 'sparse', 1, 1]]
+    },
+    {
+      // half-time dubstep, Shark Tank's little brother: wobble bass, square-wave hook, snare on three, G minor
+      name: 'Pressure Wash', bpm: 140, lv: 0.46, laps: 1, swing: 0, echo: 0.75, lead: 'chip', comp: 'chip', bass: 'wob', rhy: 'hook', drops: 0.1, bubbles: 0.1, drums: 'step', pad: 0.7,
+      scale: [67, 69, 70, 72, 74, 77, 79, 81, 82, 84], end: [67, 70, 74, 79],
+      ch: {
+        Gm9: { b: 43, v: [58, 62, 65, 69] }, Ebmaj7: { b: 39, v: [58, 62, 63, 67] }, Bb6: { b: 46, v: [58, 62, 65, 67] },
+        F6: { b: 41, v: [57, 60, 62, 65] }, Cm9: { b: 36, v: [55, 58, 62, 63] }, D7: { b: 38, v: [54, 57, 60, 62], s: [2, 6, 9, 0, 7] }
+      },
+      sec: {
+        intro: ['Gm9', 'Ebmaj7', 'Bb6', 'F6', 'Gm9', 'Ebmaj7', 'Bb6', 'F6'],
+        a: ['Gm9', 'Gm9', 'Ebmaj7', 'Ebmaj7', 'Cm9', 'Cm9', 'D7', 'D7'],
+        b: ['Ebmaj7', 'F6', 'Gm9', 'Gm9', 'Ebmaj7', 'F6', 'D7', 'D7'],
+        rise: ['Cm9', 'Cm9', 'D7', 'D7'],
+        out: ['Gm9', 'Ebmaj7', 'Gm9', 'Gm9']
+      },
+      form: [['intro', 0, 'arp16', 0, 1, 0, 'rise'], ['a', 1, 'stab', 0, 2, 0, 'drop hit'], ['a', 1, 'gate', 0, 2, 0, 'drop'], ['b', 2, 'arp16', 1, 1, 'ep'], ['rise', 0, 'arp16', 0, 1, 0, 'rise'],
+        ['a', 1, 'stab', 0, 2, 0, 'drop hit'], ['out', 0, 'sparse', 1, 0, 'ep']]
+    },
+    {
+      // dubstep on a trap kit: 808s that slide, hi-hat rolls, a crushed chord gate and a chip hook, D minor
+      name: 'Overflow', bpm: 150, lv: 0.42, laps: 1, swing: 0, echo: 0.5, lead: 'chip', comp: 'crush', bass: '808', rhy: 'busy', drops: 0.05, bubbles: 0.12, drums: 'trap', pad: 0.6, glitch: 0.3,
+      scale: [62, 64, 65, 67, 69, 72, 74, 76, 77, 79], end: [62, 65, 69, 74],
+      ch: {
+        Dm: { b: 38, v: [57, 62, 65, 69] }, Bb7M: { b: 46, v: [58, 62, 65, 69] }, Gm7: { b: 43, v: [58, 62, 65, 67] },
+        A7: { b: 45, v: [55, 61, 64, 67], s: [9, 1, 4, 7] }, F: { b: 41, v: [57, 60, 65, 69] }, C6: { b: 36, v: [57, 60, 64, 67] }
+      },
+      sec: {
+        intro: ['Dm', 'Bb7M', 'Gm7', 'A7'],
+        a: ['Dm', 'Bb7M', 'F', 'C6', 'Dm', 'Bb7M', 'Gm7', 'A7'],
+        b: ['Bb7M', 'C6', 'Dm', 'Dm', 'Gm7', 'Bb7M', 'A7', 'A7'],
+        out: ['Dm', 'Bb7M', 'Dm', 'Dm']
+      },
+      form: [['intro', 0, 'arp', 1, 1, 0, ''], ['intro', 0, 'arp16', 0, 1, 0, 'rise'], ['a', 1, 'arp16', 0, 2, 0, 'drop hit'], ['a', 1, 'gate', 1, 2, 0, 'drop'], ['b', 2, 'stab', 1, 2, 'crush', 'drop'],
+        ['intro', 0, 'arp16', 1, 0, 0, 'rise'], ['a', 1, 'gate', 0, 2, 0, 'drop hit'], ['out', 0, 'sparse', 1, 1, 0, '']]
+    },
+    {
+      // icy electro after Crystal Castles: bit-crushed everything, four on the floor, a saw bass, stutters, B minor
+      name: 'Neon Koi', bpm: 160, lv: 0.38, laps: 1, swing: 0, echo: 0.5, lead: 'crush', comp: 'crush', bass: 'saw8', rhy: 'busy', drops: 0.05, bubbles: 0.12, drums: 'castle', pad: 0.6, glitch: 0.4,
+      scale: [71, 73, 74, 76, 78, 81, 83, 85, 86, 88], end: [71, 74, 78, 83],
+      ch: {
+        Bm: { b: 47, v: [59, 62, 66, 71] }, G7M: { b: 43, v: [59, 62, 66, 67] }, D6: { b: 38, v: [57, 62, 66, 71] },
+        A6: { b: 45, v: [57, 61, 64, 66] }, Em: { b: 40, v: [59, 64, 67, 71] }, Fs7: { b: 42, v: [58, 61, 64, 66], s: [6, 10, 1, 4] }
+      },
+      sec: {
+        intro: ['Bm', 'G7M', 'D6', 'A6'],
+        a: ['Bm', 'G7M', 'D6', 'A6', 'Bm', 'G7M', 'Em', 'Fs7'],
+        b: ['G7M', 'A6', 'Bm', 'Bm', 'G7M', 'A6', 'Fs7', 'Fs7'],
+        cut: ['Em', 'Em', 'Fs7', 'Fs7'],
+        out: ['Bm', 'G7M', 'Bm', 'Bm']
+      },
+      form: [['intro', 0, 'arp16', 0, 1, 0, ''], ['intro', 0, 'arp16', 0, 1, 0, 'drop rise'], ['a', 1, 'gate', 0, 2, 0, 'drop hit'], ['a', 1, 'arp16', 0, 2, 0, 'drop'], ['b', 2, 'gate', 1, 2, 0, 'drop'],
+        ['cut', 0, 'arp16', 0, 0, 0, 'rise'], ['a', 1, 'gate', 0, 2, 0, 'drop hit'], ['b', 2, 'arp16', 1, 2, 0, 'drop'], ['out', 0, 'sparse', 0, 1, 0, '']]
+    },
+    {
+      // rave-floor dubstep: four-on-the-floor kick under a wobble bass, a phrygian turn, E minor
+      name: 'Sump Pump', bpm: 145, lv: 0.45, laps: 1, swing: 0, echo: 0.75, lead: 'chip', comp: 'chip', bass: 'wob', rhy: 'hook', drops: 0.1, bubbles: 0.15, drums: 'rave', pad: 0.7,
+      scale: [64, 66, 67, 69, 71, 74, 76, 78, 79, 81], end: [64, 67, 71, 76],
+      ch: {
+        Em9: { b: 40, v: [55, 59, 62, 66] }, Cmaj7: { b: 36, v: [55, 59, 64, 67] }, Am9: { b: 45, v: [55, 59, 60, 64] },
+        B7: { b: 47, v: [57, 59, 63, 66], s: [11, 3, 6, 9, 0] }, Fmaj7: { b: 41, v: [57, 60, 64, 65], s: [5, 9, 0, 4, 7] }, D6: { b: 38, v: [57, 59, 62, 66] }
+      },
+      sec: {
+        intro: ['Em9', 'Cmaj7', 'Am9', 'B7', 'Em9', 'Cmaj7', 'Fmaj7', 'B7'],
+        a: ['Em9', 'Em9', 'Cmaj7', 'Cmaj7', 'Am9', 'Am9', 'B7', 'B7'],
+        b: ['Cmaj7', 'D6', 'Em9', 'Em9', 'Fmaj7', 'Fmaj7', 'B7', 'B7'],
+        rise: ['Am9', 'Am9', 'B7', 'B7'],
+        out: ['Em9', 'Cmaj7', 'Em9', 'Em9']
+      },
+      form: [['intro', 0, 'gate', 0, 1, 0, 'rise'], ['a', 1, 'stab', 0, 2, 0, 'drop hit'], ['b', 2, 'arp16', 1, 2, 0, 'drop'], ['rise', 0, 'arp16', 0, 1, 0, 'rise'],
+        ['a', 1, 'gate', 0, 2, 0, 'drop hit'], ['b', 2, 'stab', 1, 2, 0, 'drop'], ['out', 0, 'sparse', 1, 0, 'ep']]
+    },
   ];
   // the fault song, round 4: impending doom, played on glass. A D minor string ostinato over an organ pedal, a timpani heartbeat,
   // a choir that breathes in, and the old Dies Irae chant on glass bells and celesta. It builds the longer the line stays down.
@@ -181,6 +317,57 @@
     },
     form: [['intro'], ['a'], ['b'], ['a'], ['b']]
   };
+  // round 8: three more dark ones for when the line is down. An alarm picks one (never the one from last time),
+  // plays its intro once, then loops the rest until the fault is cleared.
+  const FAULTS = [FS, {
+    // a slow heartbeat under sonar pings and a far-off horn, a theremin that can't find home, C sharp minor
+    name: 'Low Tide', bpm: 72, lv: 0.7, laps: 1, swing: 0, echo: 0.75, lead: 'theremin', comp: 'felt', bass: 'sub', rhy: 'slow', drops: 0.4, bubbles: 0.3, drums: 'heart', pad: 1.0, dread: 1,
+    scale: [61, 63, 64, 66, 68, 69, 71, 73, 75, 76], end: [61, 64, 68, 73],
+    ch: {
+      Csm: { b: 37, v: [56, 61, 64, 68] }, Amaj7: { b: 45, v: [56, 61, 64, 69] }, Dmaj7: { b: 38, v: [57, 61, 62, 66], s: [2, 6, 9, 1] },
+      Gs7: { b: 44, v: [56, 60, 63, 66], s: [8, 0, 3, 6] }, Fsm: { b: 42, v: [57, 61, 66, 69] }
+    },
+    sec: {
+      intro: ['Csm', 'Csm', 'Dmaj7', 'Csm'],
+      a: ['Csm', 'Csm', 'Amaj7', 'Amaj7', 'Fsm', 'Fsm', 'Gs7', 'Gs7'],
+      b: ['Dmaj7', 'Dmaj7', 'Csm', 'Csm', 'Amaj7', 'Fsm', 'Gs7', 'Gs7']
+    },
+    form: [['intro', 0, 'drift', 0, 1, 0, 'sting'], ['a', 1, 'drift', 0, 2, 0, 'klax'], ['b', 2, 'felt', 1, 2, 0, 'klax']]
+  }, {
+    // impending doom on glass again, in E minor and slower: organ pedal, timpani, strings, a choir, and an original
+    // eight-note motif on celesta and bells instead of the old chant. It builds the longer the line stays down
+    name: 'Pressure Drop', bpm: 60, lv: 0.85, laps: 1, swing: 0, echo: 0.6, classical: 1, tonic: 40, dom: 35,
+    motif: [76, 79, 78, 75, 76, 71, 72, 71],
+    ch: {
+      Em: { b: 40, v: [59, 64, 67, 71] }, C: { b: 36, v: [60, 64, 67, 72] }, Am: { b: 45, v: [57, 60, 64, 69] }, B7: { b: 35, v: [59, 63, 66, 69] },
+      F: { b: 41, v: [57, 60, 65, 69] }, EmG: { b: 43, v: [59, 64, 67, 71] }, B: { b: 35, v: [59, 63, 66, 71] }
+    },
+    sec: {
+      intro: ['Em', 'Em', 'Em', 'B7'],
+      a: ['Em', 'C', 'Am', 'B7', 'Em', 'F', 'B7', 'B7'],
+      b: ['Am', 'EmG', 'F', 'B7', 'C', 'Am', 'B7', 'B']
+    },
+    form: [['intro'], ['a'], ['b']]
+  }, {
+    // dark electro after Crystal Castles' slow ones: a crushed lead, a trap pulse, sonar, stutters in the dark, F minor
+    name: 'Dead Air', bpm: 90, lv: 0.55, laps: 1, swing: 0, echo: 0.6, lead: 'crush', comp: 'felt', bass: 'sub', rhy: 'slow', drops: 0.3, bubbles: 0.35, drums: 'trap', pad: 0.9, glitch: 0.3, dread: 1,
+    scale: [65, 67, 68, 70, 72, 73, 75, 77, 79, 80], end: [65, 68, 72, 77],
+    ch: {
+      Fm: { b: 41, v: [56, 60, 65, 68] }, Db7M: { b: 37, v: [56, 60, 61, 65] }, Bbm: { b: 46, v: [58, 61, 65, 70] },
+      C7b9: { b: 36, v: [55, 58, 61, 64], s: [0, 4, 7, 10, 1] }, Gb: { b: 42, v: [58, 61, 66, 70], s: [6, 10, 1, 5] }
+    },
+    sec: {
+      intro: ['Fm', 'Fm', 'Gb', 'C7b9'],
+      a: ['Fm', 'Fm', 'Db7M', 'Db7M', 'Bbm', 'Bbm', 'C7b9', 'C7b9'],
+      b: ['Gb', 'Gb', 'Fm', 'Fm', 'Db7M', 'Bbm', 'C7b9', 'C7b9']
+    },
+    form: [['intro', 0, 'sparse', 0, 1, 0, 'sting'], ['a', 1, 'arp', 0, 2, 0, 'klax'], ['b', 2, 'gate', 1, 2, 0, ''], ['a', 1, 'drift', 1, 1, 0, 'klax']]
+  }];
+  let FCUR = FS, FBAG = [];
+  function pickFault() {
+    if (!FBAG.length) { FBAG = FAULTS.slice(); for (let i = FBAG.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [FBAG[i], FBAG[j]] = [FBAG[j], FBAG[i]]; } if (FBAG[FBAG.length - 1] === FCUR) FBAG.unshift(FBAG.pop()); }
+    return (FCUR = FBAG.pop());
+  }
   const N = SONGS.length;
   const LENS = SONGS.map(S => S.form.reduce((a, f) => a + S.sec[f[0]].length, 0));
   const SPAN = SONGS.map((S, i) => LENS[i] * S.laps);
@@ -663,17 +850,18 @@
   // Dies Irae, the plainchant (public domain), in D minor: F E F D E C D D
   const DIES = [77, 76, 77, 74, 76, 72, 74, 74];
   function doomBar(w, t0) {
-    const S = FS, T = timing(S), n = w.n, lvl = n < 4 ? 0 : n < 12 ? 1 : n < 20 ? 2 : 3, sec = w.f[0], ch = S.ch[S.sec[sec][w.bar]];
+    const S = w.S, T = timing(S), n = w.n, lvl = n < 4 ? 0 : n < 12 ? 1 : n < 20 ? 2 : 3, sec = w.f[0], ch = S.ch[S.sec[sec][w.bar]];
+    const TON = S.tonic || 38, DOM = S.dom || 33, MOT = S.motif || DIES;
     LV = S.lv * [1, 0.8, 0.72, 0.62][lvl];
     marks.push({ t: t0, i: -1, n });
     if (w.songStart) { echo.delayTime.setValueAtTime(T.SPB * S.echo, t0); sting(t0); }
     // organ pedal: the bass note held under everything, with a low D doubling it once things get going
     organ(t0, ch.b, T.BAR * 0.98, 0.7 + 0.15 * lvl);
-    if (lvl >= 2 && ch.b !== 38) organ(t0, 38, T.BAR * 0.98, 0.35);
+    if (lvl >= 2 && ch.b !== TON) organ(t0, TON, T.BAR * 0.98, 0.35);
     // timpani heartbeat on the tonic and the fifth, lub-dub, faster and louder as it builds
-    timp(t0, 38, 0.55 + 0.15 * lvl); timp(t0 + T.S16 * 1.3, 33, 0.35 + 0.1 * lvl);
-    if (lvl >= 1) { timp(t0 + T.SPB * 2, 38, 0.45 + 0.1 * lvl); timp(t0 + T.SPB * 2 + T.S16 * 1.3, 33, 0.3 + 0.1 * lvl); }
-    if (lvl >= 3 && w.bar % 4 === 3) for (let k = 0; k < 8; k++) timp(t0 + T.SPB * 2 + k * T.S16, 38, 0.25 + k * 0.08);
+    timp(t0, TON, 0.55 + 0.15 * lvl); timp(t0 + T.S16 * 1.3, DOM, 0.35 + 0.1 * lvl);
+    if (lvl >= 1) { timp(t0 + T.SPB * 2, TON, 0.45 + 0.1 * lvl); timp(t0 + T.SPB * 2 + T.S16 * 1.3, DOM, 0.3 + 0.1 * lvl); }
+    if (lvl >= 3 && w.bar % 4 === 3) for (let k = 0; k < 8; k++) timp(t0 + T.SPB * 2 + k * T.S16, TON, 0.25 + k * 0.08);
     // choir breathes in from the second level, the low strings dig in with the ostinato
     if (lvl >= 1 || w.bar % 2 === 0) choir(t0, ch, T.BAR, lvl ? 0.8 + 0.25 * lvl : 0.5);
     if (lvl >= 1) {
@@ -685,7 +873,7 @@
     // the chant on glass: two bars of it, then two bars of quiet, from the third level on
     if (lvl >= 2 && w.bar % 4 < 2) {
       const half = w.bar % 4;
-      for (let k = 0; k < 4; k++) { const m = DIES[half * 4 + k], d = k === 3 && half === 1 ? T.SPB * 2 : T.SPB; celesta(t0 + k * T.SPB, m, 0.85, -0.2); bell(t0 + k * T.SPB + 0.01, m + 12, 0.55, 0.3); if (lvl >= 3) strings(t0 + k * T.SPB, m - 12, 0.6, d * 0.95, 0, true); }
+      for (let k = 0; k < 4; k++) { const m = MOT[half * 4 + k], d = k === 3 && half === 1 ? T.SPB * 2 : T.SPB; celesta(t0 + k * T.SPB, m, 0.85, -0.2); bell(t0 + k * T.SPB + 0.01, m + 12, 0.55, 0.3); if (lvl >= 3) strings(t0 + k * T.SPB, m - 12, 0.6, d * 0.95, 0, true); }
     }
     // the tank is still there: a few bubbles and a cold glass ping
     if (rng() < 0.45) bubbles(t0 + rng() * T.BAR * 0.6, 3 + Math.floor(rng() * 4), (rng() - 0.5) * 1.4, false);
@@ -842,14 +1030,15 @@
   }
   const plan = n => where(n).i;
   // the fault song: its intro once, then the rest of its form on a loop
-  const FLEN = r => FS.sec[r[0]].length, FINTRO = FLEN(FS.form[0]), FLOOP = FS.form.slice(1).reduce((a, r) => a + FLEN(r), 0);
   function whereF(n) {
+    const F = FCUR, FLEN = r => F.sec[r[0]].length, FINTRO = FLEN(F.form[0]), FLOOP = F.form.slice(1).reduce((a, r) => a + FLEN(r), 0);
     let k = n, j = 0;
     if (k >= FINTRO) { k = (k - FINTRO) % FLOOP; j = 1; }
-    while (k >= FLEN(FS.form[j])) { k -= FLEN(FS.form[j]); j++; }
-    return { i: -1, S: FS, f: FS.form[j], bar: k, first: n === 0 || (j === 1 && k === 0), songStart: n === 0, n };
+    while (k >= FLEN(F.form[j])) { k -= FLEN(F.form[j]); j++; }
+    // a tune starts at the top of each section that has one
+    return { i: -1, S: F, f: F.form[j], bar: k, first: n === 0 || k === 0, songStart: n === 0, n };
   }
-  const songAt = i => (i < 0 ? FS : SONGS[i]);
+  const songAt = i => (i < 0 ? FCUR : SONGS[i]);
 
   function scheduleBar(w, t0) {
     if (w.S.classical) return doomBar(w, t0);
@@ -977,7 +1166,7 @@
     ui.btn.setAttribute('aria-pressed', live ? 'true' : 'false');
     ui.btn.textContent = '♫ ' + (on ? S.name : 'Music');
     ui.btn.title = note || (live ? (h < 0 ? `Fault music: ${S.name}. Your song comes back once the alarm is cleared. Click to turn the music off.` : `Playing ${S.name}, ${pace(S)} at ${S.bpm} beats a minute. Click to turn the music off.`)
-      : on ? 'Starting the sound...' : `${N} songs on rotation, chill ones and fast ones, plus a dark one while a fault is down. Click to play.`);
+      : on ? 'Starting the sound...' : `${N} songs on rotation, chill ones and fast ones, plus ${FAULTS.length} dark ones for when a fault has the line down. Click to play.`);
     if (ui.vol) ui.vol.hidden = !on;
     if (ui.next) {
       ui.next.hidden = !on; ui.next.disabled = fault;
@@ -997,7 +1186,7 @@
   function beginFault() {
     if (ses) endSession(ses);
     ses = newSession();
-    marks = []; lastSong = null; fN = 0;
+    marks = []; lastSong = null; fN = 0; pickFault();
     nextBar = ctx.currentTime + 0.12;
   }
 
@@ -1037,7 +1226,7 @@
   }
 
   const Music = {
-    songs: SONGS.map(S => ({ name: S.name, bpm: S.bpm })),
+    songs: SONGS.map((S, i) => ({ name: S.name, bpm: S.bpm, secs: Math.round(SPAN[i] * 240 / S.bpm) })),
     plan,
     toggle() { if (on) ui.note = ''; return on ? stop() : start(); },
     // skip to the next song; when the music is off this just picks which song plays next
@@ -1058,7 +1247,8 @@
     get ctx() { return ctx; },
     get notes() { return notes; },
     get song() { return songAt(heard()).name; },
-    faultSong: { name: FS.name, bpm: FS.bpm },
+    get faultSong() { return { name: FCUR.name, bpm: FCUR.bpm }; },
+    faultSongs: FAULTS.map(S => ({ name: S.name, bpm: S.bpm, secs: Math.round(S.form.reduce((a, f) => a + S.sec[f[0]].length, 0) * 240 / S.bpm) })),
     get fault() { return fault; },
     // called a few times a second with whether an alarm is up. The fault song starts right away;
     // the old song comes back where it left off once the alarm has stayed clear for a moment.

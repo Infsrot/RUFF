@@ -25,7 +25,7 @@
     LEG: { t: 'Leg tube', d: 'Upper and lower steel tubes joined at a knee bracket. R1 and R2 weld the bracket. The hip plate on top gets bolted to the body.' },
     PDOG: { t: 'New dog', d: 'A finished dog. At the test pad it wakes up, hops off the carrier, walks a few test steps, radios in a pass and heads over to check in at the new hire square. After that it explores the shop and plays with the other new dogs until the shift is over.', spot: 'ST5' },
     PAD: { t: 'ST5 test pad', d: 'Where finished dogs power up and self test. PE-501 sees a dog at the pad, RX-502 brings back the self test result.', rows: [['Program', 'ST5_Outfeed']], spot: 'ST5' },
-    HIRE: { t: 'New hire check-in', d: 'The square where finished dogs check in. Each one sits, waves a paw at the team lead, then goes to explore the shop. Once seven are out on the floor, the next ones head out the door to their new job. Dogs_Built counts every dog that walks off the test pad.' },
+    HIRE: { t: 'New hire check-in', d: 'The square where finished dogs check in. Each one sits, waves a paw at the Maintenance Group Lead, then goes to explore the shop. Once seven are out on the floor, the next ones head out the door to their new job. Dogs_Built counts every dog that walks off the test pad.' },
     RACK: { t: 'Leg rack', d: 'Bins of upper and lower leg tubes, already pressed into their knee brackets and waiting to be welded.' },
     CHG: { t: 'Robot dog charger', d: 'Charging pad. The dog parks here between trips.' },
     ZA_IO: { t: 'ZA_IO remote I/O drop', d: 'Zone A I/O: an adapter and 8-point modules. Field wires land on fused terminals (TB-A). Slots 1, 2 and 4 are inputs, 3 and 5 are outputs. Every point is on the I/O tab.', rows: [['Fuses', 'F1 slot 1, F2 slot 2, F3 slot 4'], ['Needs LOTO to work on', 'No, 24V terminals are touch safe']], spot: 'ZA_IO' },
@@ -40,12 +40,12 @@
     PANEL: { t: 'Main control panel', d: 'Holds the controller, the 24V supply PS1 and the line HMI. The buttons on the Line HMI tab are the same ones on this door.', spot: 'PANEL' },
     BENCH: { t: 'Maintenance bench', d: 'Home base for maintenance. Spare sensors, cables, a meter and the lock box.', spot: 'BENCH' },
     TECH: { t: 'Nic, maintenance tech', d: 'That\'s you. Pick where to go and what to do from the Nic tab.' },
-    LEAD: { t: 'Maintenance team lead', d: 'Runs the maintenance crew and keeps an eye on the new hire square. Fix a fault fast and he gives you a thumbs up. Let it drag on and you get a thumbs down. Hit Watch out for team lead to hear what\'s on his mind.' },
+    LEAD: { t: 'Maintenance Group Lead', d: 'Runs the maintenance crew and keeps an eye on the new hire square. Fix a fault fast and he gives you a thumbs up. Let it drag on and you get a thumbs down. Hit Watch out for Maintenance Group Lead to hear what\'s on his mind.' },
     CAB: { t: 'Robot controller', d: 'Every robot has its own controller cabinet outside the fence, with the teach pendant hanging on the side. It talks to the PLC over Ethernet, Cmd_ bits in and Sts_ bits out.' },
     STACK: { t: 'Stack light', d: 'Green = running clean, amber flashing = stopped, red = alarm in this zone.' }
   };
 
-  // round 5: things the maintenance team lead says when you watch out for him. Add your own, one per line.
+  // round 5: things the Maintenance Group Lead says when you watch out for him. Add your own, one per line.
   DOG.QUIPS = [
     "I'm not standing around. I'm supervising the floor. Floor's doing great.",
     "Why did the PLC break up with the HMI? Too many mixed signals.",
@@ -82,6 +82,79 @@
     "Ladder logic is easy. It's the people climbing it that get complicated.",
     "Sure, I've got time. I've got nothing but time. And a radio."
   ];
+  // round 8: more clean dad jokes about the shop, and a few quietly creepy ones. All of them go in one deck
+  // that gets shuffled, so they come up mixed in at random and none repeats until all have been told.
+  DOG.DAD = [
+    "Why don't PLCs ever get lost? They always follow the ladder.",
+    "Why do PLCs make bad comedians? Their timing's off by one scan.",
+    "Why did the PLC program get a raise? It made it to the next rung.",
+    "How does a PLC say goodbye? End of rung.",
+    "I tried to fix the timer rung. Took longer than I preset.",
+    "Why did the timer quit? Felt like nobody ever gave it enough time.",
+    "Why did the counter get written up? It kept bringing up the past.",
+    "Why don't proxes get invited to parties? They only show up when something's close.",
+    "What did the sensor say at the party? I'm detecting some good vibes.",
+    "Why was the photo eye so calm? It just lets things pass.",
+    "The e-stop and I don't hang out. It always ends things early.",
+    "Me and the relay are on good terms. We just click.",
+    "My multimeter and I have a lot in common. We both resist change.",
+    "Why don't electricians get lost? They always know which way the current's going.",
+    "Why was the cable tray so organized? It had all its wires in a row.",
+    "What did the motor say to the drive? You really know how to drive me.",
+    "Why was the motor so tired? Had a lot of rotations to get through.",
+    "What did one gear say to the other? Quit grinding my teeth.",
+    "Why did the grease gun win an award? It was outstanding in its fitting.",
+    "Why did the tech sleep under the conveyor? He wanted to wake up oily.",
+    "I'd tell you a joke about a broken conveyor, but it wouldn't go anywhere.",
+    "Why did the conveyor get a promotion? It kept things moving.",
+    "I've got a joke about air pressure, but it might be too much for you.",
+    "Why did the air cylinder get a medal? It really pushed itself.",
+    "Why does the valve get invited to every meeting? It knows when to open up.",
+    "Why is the bowl feeder always happy? It's surrounded by good vibrations.",
+    "Why did the gripper go to therapy? It had trouble letting go.",
+    "Why was the robot arm good at baseball? Great pitch, yaw and roll.",
+    "Why don't robots ever panic? Nerves of steel.",
+    "Why did the robot go back to school? Its skills were getting a little rusty.",
+    "Why don't robots get sunburned? They never skip the clear coat.",
+    "Why did the robot cross the road? It was programmed to. Next question.",
+    "What do you call a robot that tells dad jokes? A pun-ch press.",
+    "What's a robot's favorite snack? Micro chips.",
+    "What's a welder's favorite day of the week? Weld-nesday.",
+    "I told the welder a secret. He said don't worry, it's sealed. Seamlessly.",
+    "What do you call a dog that comes off an assembly line? A lab.",
+    "What do you call a dog holding a wrench? A lab tech.",
+    "What do you call a sleeping robot dog? A bulldozer.",
+    "How do you fix a robot dog? Lots of paw-tience.",
+    "Why are robot dogs bad at hide and seek? The status light gives them away every time.",
+    "Why did the robot dog sit on the charger all day? It was feeling a little low.",
+    "How do the new dogs stay in shape? Laps around the test pad.",
+    "I asked the forklift for some advice. It gave me a lift.",
+    "Why did the forklift driver bring a pencil? To draw a pallet.",
+    "My boss said I needed to lighten up. So I swapped all the bulbs for LEDs.",
+    "I used to work at a calendar factory. Got let go for taking a couple days off.",
+    "I worked at a rivet factory once. Real riveting stuff.",
+    "Why did the tech bring a ladder to the panel? Heard the logic was on another level.",
+    "Why did the bolt feeder make friends so fast? It always had something for everybody.",
+    "What did the nut say to the bolt after a long shift? Glad we stuck together.",
+    "Why did the junction box get good grades? It made all the right connections."
+  ];
+  DOG.CREEPY = [
+    "Ever notice the break room clock says 3:17 every time you look at it? Don't fix that one.",
+    "The fish only move when nobody's looking at the tank. Watch them. Go on.",
+    "Some nights I count the dogs at shift change and get one more than we built.",
+    "The PLC logged a start button press at 2:40 in the morning. Building was locked.",
+    "I walked the back aisle for twenty minutes once. It's thirty meters long.",
+    "If the walkie says your name and nobody's on shift, don't answer it.",
+    "The lights over the far corner were never wired up. They still come on some nights.",
+    "There's a visitor badge on the board from before I started. Nobody ever signed for it.",
+    "Every new dog looks up at the same spot on the ceiling before it walks off. I stopped checking what's up there.",
+    "Some afternoons the hum stops. Everybody quits talking until it comes back.",
+    "I've got a key to a door that's on the floor plan. Never found the door.",
+    "Third shift says the hallway gets longer after midnight. They say it like it's normal.",
+    "Sometimes the water in the tanks goes perfectly still, and the bubbles keep going up anyway.",
+    "The AGV stopped in the middle of the aisle once and just waited. Never did find out for what."
+  ];
+  DOG.QUIPS = DOG.QUIPS.concat(DOG.DAD, DOG.CREEPY);
   DOG.LEAD_SAYS = {
     good: ["Now that's a quick fix.", "That's what I like to see.", "Line's back up. Nice work.", "Fast. Real fast. Somebody get this tech a donut."],
     bad: ["That one cost us. Let's tighten it up.", "We bleed parts every second that line's down.", "Took a while. Next one faster, alright?", "I aged a little watching that one."]

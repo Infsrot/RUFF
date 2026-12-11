@@ -4,6 +4,7 @@
 (function (root) {
   const DOG = root.DOG = root.DOG || {};
   const K = DOG.K3 = {};
+  K.tod = (root.DOG_THEME && root.DOG_THEME.tod) || null; // round 8: this load's time of day, rolled in index.html
   const PI = Math.PI, TAU = PI * 2;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -16,7 +17,7 @@
     const R = K.renderer;
     R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
-    R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
+    R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = (K.tod && K.tod.exp) || 1.15;
     K.camera = new THREE.PerspectiveCamera(42, 1, 0.05, 120);
     K.ANI = Math.min(8, R.capabilities.getMaxAnisotropy() || 1);
     textures();
@@ -158,7 +159,9 @@
         g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.6, 'rgba(250,253,255,.75)'); g.addColorStop(1, 'rgba(235,245,255,0)'); x.fillStyle = g; x.fillRect(px - pr, py - pr, 2 * pr, 2 * pr); } } };
     K.skyT = tex(512, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2f8fe8'); g.addColorStop(0.7, '#8fd0fb'); g.addColorStop(1, '#d9f3ff'); x.fillStyle = g; x.fillRect(0, 0, w, h); clouds(x, w, h, h * 0.35, h * 0.95, 9, 26); });
     K.skyT.wrapS = THREE.RepeatWrapping;
-    K.domeT = tex(1024, 512, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1f74d6'); g.addColorStop(0.32, '#56aef2'); g.addColorStop(0.47, '#bfe6ff'); g.addColorStop(0.5, '#e6f8ff'); g.addColorStop(0.53, '#a8d9b0'); g.addColorStop(1, '#4f9a5a'); x.fillStyle = g; x.fillRect(0, 0, w, h); clouds(x, w, h, h * 0.2, h * 0.46, 26, 34); });
+    // round 8: the sky follows this load's time of day (index.html rolls it; midday if there's no roll)
+    const D = (K.tod && K.tod.dome) || ['#1f74d6', '#56aef2', '#bfe6ff', '#e6f8ff'];
+    K.domeT = tex(1024, 512, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, D[0]); g.addColorStop(0.32, D[1]); g.addColorStop(0.47, D[2]); g.addColorStop(0.5, D[3]); g.addColorStop(0.53, '#a8d9b0'); g.addColorStop(1, '#4f9a5a'); x.fillStyle = g; x.fillRect(0, 0, w, h); clouds(x, w, h, h * 0.2, h * 0.46, 26, 34); });
     // view out the open dock door: sky, a line of trees, grass
     K.outT = tex(256, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h * 0.62); g.addColorStop(0, '#3d98ea'); g.addColorStop(1, '#d4f1ff'); x.fillStyle = g; x.fillRect(0, 0, w, h); clouds(x, w, h * 0.62, h * 0.1, h * 0.4, 4, 22);
       for (let i = 0; i < 14; i++) { const cx = i * 20 + Math.random() * 10, r = 14 + Math.random() * 12, tg = x.createRadialGradient(cx, h * 0.6, 0, cx, h * 0.6, r); tg.addColorStop(0, '#3e9a4a'); tg.addColorStop(1, '#2f7a3d'); x.fillStyle = tg; x.beginPath(); x.arc(cx, h * 0.62, r, PI, 0); x.fill(); }
@@ -182,18 +185,20 @@
     const pm = new THREE.PMREMGenerator(K.renderer); const t = pm.fromScene(es, 0.04).texture; pm.dispose(); return t;
   }
   function stage() {
-    const s = new THREE.Scene(), sky = new THREE.Color(0xcfe9f8).convertSRGBToLinear();
+    const T = K.tod || {}, s = new THREE.Scene(), sky = new THREE.Color(T.sky || 0xcfe9f8).convertSRGBToLinear();
     s.background = sky; s.fog = new THREE.Fog(sky, 32, 80);
     try { s.environment = envMap(); } catch (e) { /* no reflections, still fine */ }
     // sky dome (no fog, no tone mapping so the blue stays clean)
     const dome = new THREE.Mesh(new THREE.SphereGeometry(75, 48, 24), new THREE.MeshBasicMaterial({ map: K.domeT, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
     dome.renderOrder = -1; dome.position.y = -6; s.add(dome); K.dome = dome;
-    s.add(new THREE.HemisphereLight(0xe2f6ff, 0x8fcfd2, 0.66));
-    const key = K.key = new THREE.DirectionalLight(0xfff4e4, 1.45);
-    key.position.set(5, 12, 8); key.target.position.set(0, 0, 0); s.add(key.target);
+    const H = T.hemi || [0xe2f6ff, 0x8fcfd2, 0.66], KY = T.key || [0xfff4e4, 1.45], FI = T.fill || [0xbfe2ff, 0.5];
+    K.sunOff = T.off || [5, 12, 8];
+    s.add(new THREE.HemisphereLight(H[0], H[1], H[2]));
+    const key = K.key = new THREE.DirectionalLight(KY[0], KY[1]);
+    key.position.set(K.sunOff[0], K.sunOff[1], K.sunOff[2]); key.target.position.set(0, 0, 0); s.add(key.target);
     key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.02;
     Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 }); s.add(key);
-    const fill = new THREE.DirectionalLight(0xbfe2ff, 0.5); fill.position.set(-8, 6, -5); s.add(fill);
+    const fill = new THREE.DirectionalLight(FI[0], FI[1]); fill.position.set(-K.sunOff[0] * 1.4, 6, -5); s.add(fill);
     // grass outside the hall; the hall's own floor is laid by K.hallFloor
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(160, 160).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: K.grassT, roughness: 0.95, metalness: 0, envMapIntensity: 0.3 }));
     fl.position.y = -0.003; fl.receiveShadow = true; s.add(fl);
@@ -208,7 +213,7 @@
   // keep the shadow box on what the camera is looking at, sized to the view
   K.shadowFollow = function (t, r) {
     const k = K.key, e = clamp(r * 0.75, 3.5, 14);
-    k.target.position.set(t.x, 0, t.z); k.position.set(t.x + 5, 12, t.z + 8);
+    const o = K.sunOff || [5, 12, 8]; k.target.position.set(t.x, 0, t.z); k.position.set(t.x + o[0], o[1], t.z + o[2]);
     const c = k.shadow.camera; if (Math.abs(c.right - e) > 0.05) { c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); }
   };
 
@@ -428,6 +433,188 @@
     }
     if (o.build) { g.scale.setScalar(o.build.h || 1); torso.scale.set(o.build.w || 1, 1, o.build.d || o.build.w || 1); arms.forEach((A, i) => { A.sh.position.x *= o.build.w || 1; }); }
     return { g, root, legs, up, torso, head, arms, tool, walkie };
+  };
+  // ---------- round 8: low-poly people, PS1 style ----------
+  // Same joints as K.human (hips, knees, ankles, upper body, head, shoulders, elbows) so every walk, bit, dance and tool still fits.
+  // Same clothes and colors as before. Flat-shaded parts with few sides, and tiny pixel textures with no smoothing for the cloth,
+  // with the folds and seams painted in, the way old console games did it.
+  K.pix = function (w, h, draw, rep) {
+    const t = K.tex(w, h, draw); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); return t;
+  };
+  const hx = (c, f) => { const k = new THREE.Color(c); k.r = Math.min(1, k.r * f + (f > 1 ? 0.012 * (f - 1) * 10 : 0)); k.g = Math.min(1, k.g * f + (f > 1 ? 0.012 * (f - 1) * 10 : 0)); k.b = Math.min(1, k.b * f + (f > 1 ? 0.012 * (f - 1) * 10 : 0)); return '#' + k.getHexString(); };
+  // cloth: the base color with pixel noise, plus a pattern per kind. knit = ribbed sweatshirt, twill = work pants, weave = shirt
+  K.clothT = function (base, kind, seed) {
+    return K.pix(16, 16, (x, w, h) => {
+      let z = seed || 7; const r = () => (z = (z * 16807) % 2147483647) / 2147483647;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        let f = 1 + (r() - 0.5) * (kind === 'knit' ? 0.12 : 0.08);
+        if (kind === 'twill' && (i + j) % 4 === 0) f *= 1.05;
+        if (kind === 'weave' && (i % 2 === 0) !== (j % 2 === 0)) f *= 1.03;
+        if (kind === 'knit' && i % 2 === 0) f *= 1.08;
+        if (j === 0) f *= 0.86; // a fold line every tile
+        x.fillStyle = hx(base, f); x.fillRect(i, j, 1, 1);
+      }
+    });
+  };
+  K.lowHuman = function (par, o) {
+    const { mk } = K, BX = K.BX;
+    const F = (extra) => Object.assign({ flatShading: true, roughness: 0.9, metalness: 0 }, extra || {});
+    const ICO = (r, d) => new THREE.IcosahedronGeometry(r, d || 0);
+    const CY = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s || 6);
+    const SK = o.skin || 0xd9a07c, skin = F({ roughness: 0.7 });
+    const pantsT = K.clothT(o.pants || o.suit, o.cargo ? 'twill' : 'twill', 11), suitT = K.clothT(o.suit, o.button ? 'weave' : 'knit', 23);
+    const P = rep => F({ map: K.rep(pantsT, rep[0], rep[1]) }), S = rep => F({ map: K.rep(suitT, rep[0], rep[1]) });
+    const dk = (c, f) => new THREE.Color(c).multiplyScalar(f || 0.78).getHex();
+    const g = K.grp(par); K.lb(g, o.t, o.s, o.key);
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: K.blobT, transparent: true, depthWrite: false })); blob.position.y = 0.006; g.add(blob);
+    const root = K.grp(g), lr = o.legR || 1;
+    const legs = [-1, 1].map(sd => {
+      const hip = K.grp(root, 0.095 * sd, 0.93, 0);
+      mk(CY(0.084 * lr, 0.07 * lr, 0.44), 0xffffff, hip, V3(0, -0.22, 0), P([2, 3]));
+      if (o.cargo) mk(BX(0.034, 0.13, 0.12), 0xffffff, hip, V3(0.082 * lr * sd, -0.27, 0.005), P([1, 1]));
+      const knee = K.grp(hip, 0, -0.45, 0);
+      mk(ICO(0.069 * lr), 0xffffff, knee, null, P([1, 1]));
+      mk(CY(0.066 * lr, 0.058 * lr, 0.38), 0xffffff, knee, V3(0, -0.2, 0), P([2, 3]));
+      if (lr > 1) mk(CY(0.066 * lr, 0.072 * lr, 0.07), 0xffffff, knee, V3(0, -0.36, 0), P([2, 1]));
+      const ank = K.grp(knee, 0, -0.4, 0);
+      const sc = o.shoes || 0x2a211b;
+      mk(BX(0.112, 0.075, 0.25), sc, ank, V3(0, -0.036, 0.045), F());
+      const toe = mk(BX(0.104, 0.05, 0.07), sc, ank, V3(0, -0.032, 0.15), F()); toe.rotation.x = 0.32;
+      if (o.boots) { mk(CY(0.062, 0.066, 0.1, 6), sc, ank, V3(0, 0.015, 0), F()); mk(BX(0.12, 0.02, 0.27), 0x2a1d14, ank, V3(0, -0.07, 0.05), F()); }
+      else mk(BX(0.118, 0.022, 0.268), 0xe8e8e4, ank, V3(0, -0.069, 0.05), F({ roughness: 0.6 }));
+      return { hip, knee, ank };
+    });
+    mk(BX(0.3 * lr, 0.17, 0.21 * lr), 0xffffff, root, V3(0, 0.97, 0), P([2, 1]));
+    if (o.belt) {
+      mk(CY(0.157 * lr, 0.157 * lr, 0.036, 8), o.belt, root, V3(0, 1.035, 0), F({ roughness: 0.6 })).scale.set(1, 1, 0.74);
+      mk(BX(0.042, 0.03, 0.01), 0xb7a26a, root, V3(0, 1.035, 0.118), F({ metalness: 0.5, roughness: 0.4 }));
+    }
+    const up = K.grp(root, 0, 0.98, 0), torso = K.grp(up);
+    const tp = [[0.001, -0.02], [0.15, 0], [0.145, 0.08], [0.14, 0.18], [0.165, 0.32], [0.18, 0.44], [0.175, 0.52], [0.14, 0.58], [0.07, 0.62], [0.001, 0.63]];
+    const lathe = (pts, sc, segs) => { const gg = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r * sc, y)), segs || 8); gg.scale(1, 1, 0.62); return gg; };
+    mk(lathe(tp, 1), 0xffffff, torso, null, S([4, 3]));
+    if (!o.button) {
+      // sweatshirt: ribbed waist band, a crew neck and a front pocket
+      mk(lathe([[0.152, -0.01], [0.153, 0.07]], 1.03), dk(o.suit, 0.86), torso, null, F());
+      mk(CY(0.066, 0.074, 0.04, 8), dk(o.suit, 0.86), torso, V3(0, 0.6, 0), F()).scale.set(1, 1, 0.8);
+      const pk = mk(BX(0.17, 0.11, 0.014), 0xffffff, torso, V3(0, 0.13, 0.092), S([1, 1])); pk.rotation.x = 0.06;
+      mk(BX(0.17, 0.012, 0.016), dk(o.suit, 0.72), torso, V3(0, 0.185, 0.094), F());
+    }
+    if (o.button) {
+      mk(BX(0.034, 0.5, 0.012), dk(o.suit, 0.82), torso, V3(0, 0.33, 0.104), F()).rotation.x = -0.04;
+      for (let i = 0; i < 5; i++) mk(BX(0.012, 0.012, 0.006), 0xe8e6df, torso, V3(0, 0.15 + i * 0.1, 0.112 + (i > 2 ? -0.004 * (i - 2) : 0)), F());
+      [-1, 1].forEach(sd => { const c = mk(BX(0.085, 0.012, 0.05), 0xffffff, torso, V3(0.045 * sd, 0.6, 0.065), S([1, 1])); c.rotation.set(-0.5, -0.5 * sd, 0.35 * sd); });
+      const pk = mk(BX(0.07, 0.075, 0.01), dk(o.suit, 0.82), torso, V3(-0.075, 0.43, 0.1), F()); pk.rotation.y = -0.28;
+      mk(BX(0.074, 0.022, 0.012), o.suit, torso, V3(-0.075, 0.468, 0.103), F()).rotation.y = -0.28;
+    }
+    if (o.logo) {
+      // RUFF on the left chest in chunky pixel letters
+      const lt = K.pix(24, 10, (x, w, h) => { x.clearRect(0, 0, w, h); x.font = '900 9px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = o.logo.fg; x.fillText('RUFF', w / 2, 4); x.fillStyle = o.logo.bar || '#93d91f'; x.fillRect(4, 8, 16, 2); });
+      const lg = mk(new THREE.PlaneGeometry(0.075, 0.031), 0xffffff, torso, V3(0.078, 0.47, 0.104), { map: lt, transparent: true, roughness: 0.7, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+      lg.rotation.y = 0.3; lg.castShadow = false;
+    }
+    mk(CY(0.048, 0.055, 0.1, 6), SK, up, V3(0, 0.645, 0), skin);
+    const head = K.grp(up, 0, 0.75, 0);
+    mk(ICO(0.105, 1), SK, head, null, skin).scale.set(0.92, 1.1, 1.0);
+    const nose = mk(new THREE.ConeGeometry(0.018, 0.042, 4), SK, head, V3(0, -0.012, 0.104), skin); nose.rotation.x = PI / 2 - 0.25; nose.rotation.y = PI / 4;
+    [-1, 1].forEach(sd => {
+      mk(BX(0.014, 0.036, 0.024), SK, head, V3(0.097 * sd, -0.002, 0), skin);
+      // big readable eyes, the old console way: a white with a dark pupil, and a thick brow
+      mk(BX(0.032, 0.018, 0.004), 0xf2efe8, head, V3(0.035 * sd, 0.012, 0.096), F({ roughness: 0.5 }));
+      mk(BX(0.014, 0.016, 0.006), 0x2a1c14, head, V3(0.033 * sd, 0.012, 0.098), F({ roughness: 0.4 }));
+      const br = mk(BX(0.036, 0.012, 0.01), o.hair2 || o.curls || 0x2a1d16, head, V3(0.036 * sd, 0.034, 0.097), F()); br.rotation.z = -0.14 * sd;
+    });
+    mk(BX(0.032, 0.006, 0.005), 0x7a3e34, head, V3(0, -0.05, 0.099), F());
+    if (o.eyeGlasses) {
+      const lens = mk(new THREE.CylinderGeometry(0.118, 0.118, 0.04, 10, 1, true, -0.95, 1.9), 0x9cc8e0, head, V3(0, 0.022, -0.005), { transparent: true, opacity: 0.26, roughness: 0.15, metalness: 0, side: THREE.DoubleSide, depthWrite: false, flatShading: true });
+      lens.scale.set(0.94, 1, 1); lens.castShadow = false;
+      mk(new THREE.CylinderGeometry(0.12, 0.12, 0.009, 10, 1, true, -0.98, 1.96), 0x18191b, head, V3(0, 0.043, -0.005), F({ side: THREE.DoubleSide })).scale.set(0.94, 1, 1);
+      [-1, 1].forEach(sd => mk(BX(0.006, 0.008, 0.1), 0x18191b, head, V3(0.1 * sd, 0.036, -0.045), F()));
+    }
+    if (o.hair2) {
+      // short hair under the cap: a chunky band round the sides and back, and sideburns
+      const sh = mk(new THREE.CylinderGeometry(0.104, 0.108, 0.055, 8, 1, true, 1.05, TAU - 2.1), o.hair2, head, V3(0, 0.004, -0.004), F({ side: THREE.DoubleSide })); sh.scale.set(0.95, 1, 1.04);
+      [-1, 1].forEach(sd => mk(BX(0.014, 0.04, 0.026), o.hair2, head, V3(0.094 * sd, -0.028, 0.026), F()));
+    }
+    if (o.curls) {
+      // dark curls under the cap: chunky faceted clumps round the sides and back
+      const CL = []; for (let i = 0; i < 16; i++) { const a = -PI * 0.68 + (i / 15) * PI * 1.36, y = -0.004 + (i % 2) * 0.03, r = 0.1 + (i % 3) * 0.005; CL.push([ICO(0.03 + (i % 3) * 0.003), K.at(Math.sin(a) * r, y, -Math.cos(a) * r * 0.95)]); }
+      K.merged(CL, o.curls, head, F({ roughness: 0.95 }));
+    }
+    if (o.stubble) {
+      // thick stubble (round 6) on a low-poly shell
+      if (!K.stubT) K.stubT = K.tex(256, 128, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,0.78)'; x.fillRect(0, 0, w, h);
+        let z = 7; const r = () => (z = (z * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 2600; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.95)' : 'rgba(180,180,180,0.9)'; x.fillRect(r() * w, r() * h, 1 + r() * 1.6, 1 + r() * 1.6); }
+        for (let i = 0; i < 900; i++) { x.clearRect(r() * w, r() * h, 1.2, 1.2); } });
+      const bm = F({ map: K.stubT, transparent: true, roughness: 1, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+      const sh = mk(new THREE.SphereGeometry(0.105, 10, 4, PI / 2 - 1.74, 3.48, PI * 0.57, PI * 0.4), o.stubble, head, V3(0, 0, 0.002), bm);
+      sh.scale.set(0.92 * 1.06, 1.1 * 1.03, 1.07); sh.castShadow = false;
+      const mu = mk(BX(0.06, 0.012, 0.012), o.stubble, head, V3(0, -0.036, 0.1), Object.assign({}, bm, { polygonOffsetFactor: -2 })); mu.castShadow = false;
+    }
+    if (o.cap) {
+      // ball cap: an eight-sided crown, a flat brim, a button on top
+      mk(new THREE.SphereGeometry(0.114, 8, 4, 0, TAU, 0, PI / 2), o.cap, head, V3(0, 0.03, 0), F()).scale.set(1, 0.85, 1.06);
+      mk(CY(0.115, 0.115, 0.022, 8), o.cap, head, V3(0, 0.035, 0), F()).scale.set(1, 1, 1.06);
+      const brim = mk(BX(0.17, 0.014, 0.11), o.cap, head, V3(0, 0.04, 0.135), F()); brim.rotation.x = 0.12;
+      mk(ICO(0.013), o.cap, head, V3(0, 0.126, 0), F());
+      if (o.capText) {
+        // chunky pixel letters on a flat front panel
+        const ct = K.pix(40, 12, (x, w, h) => { x.clearRect(0, 0, w, h); x.font = '900 11px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff'; x.fillText(o.capText, w / 2, h / 2 + 1); });
+        const band = mk(new THREE.PlaneGeometry(0.11, 0.034), 0xffffff, head, V3(0, 0.07, 0.104), { map: ct, transparent: true, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
+        band.rotation.x = -0.32; band.castShadow = false;
+      }
+      if (o.glasses) {
+        const gl = K.grp(head, 0, 0.1, 0.07); gl.rotation.x = -0.55;
+        mk(BX(0.16, 0.034, 0.012), 0x9fd7ff, gl, null, { transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.2, flatShading: true });
+        mk(BX(0.164, 0.008, 0.014), 0x18191b, gl, V3(0, 0.019, 0), F());
+        [-1, 1].forEach(sd => mk(BX(0.006, 0.006, 0.12), 0x18191b, gl, V3(0.083 * sd, 0.012, -0.06), F()));
+      }
+    } else mk(new THREE.SphereGeometry(0.112, 8, 4, 0, TAU, 0, PI / 2.2), o.hair || 0x3a2a1e, head, V3(0, 0.02, -0.01), F());
+    const arms = [-1, 1].map(sd => {
+      const sh = K.grp(up, 0.205 * sd, 0.53, 0); sh.rotation.z = 0.07 * sd;
+      mk(ICO(0.064), 0xffffff, sh, null, S([1, 1])).scale.set(1, 0.92, 0.95);
+      mk(CY(0.06, 0.051, 0.3), 0xffffff, sh, V3(0, -0.15, 0), S([2, 3]));
+      const el = K.grp(sh, 0, -0.3, 0);
+      mk(ICO(0.052), 0xffffff, el, null, S([1, 1]));
+      mk(CY(0.051, 0.045, 0.24), 0xffffff, el, V3(0, -0.12, 0), S([2, 2]));
+      mk(CY(0.053, 0.053, 0.035), dk(o.suit, o.button ? 0.9 : 0.8), el, V3(0, -0.245, 0), F());
+      mk(ICO(0.047, 1), o.glove || (o.hands ? SK : 0x3a3a3a), el, V3(0, -0.3, 0.005), skin).scale.set(0.8, 1.15, 0.62);
+      const th = o.thumbs ? mk(CY(0.014, 0.013, 0.06, 5).rotateX(PI / 2), SK, el, V3(0.0, -0.29, 0.045), skin) : null;
+      if (th) th.visible = false;
+      if (o.hairyHands) {
+        // hairy hands (round 6): short dark strands on the back and outer side of the hand
+        const HH = []; let z = 11 + (sd > 0 ? 5 : 0); const r = () => (z = (z * 16807) % 2147483647) / 2147483647;
+        const upv = V3(0, 1, 0);
+        for (let n = 0; n < 400 && HH.length < 46; n++) {
+          const u = r() * 2 - 1, ph = r() * TAU, q = Math.sqrt(1 - u * u), nrm = V3(q * Math.cos(ph), u, q * Math.sin(ph));
+          if (!(nrm.x * sd > 0.1 || nrm.z < -0.25) || nrm.y < -0.6 || nrm.y > 0.75) continue;
+          const pnt = V3(nrm.x * 0.047 * 0.8, -0.3 + nrm.y * 0.047 * 1.15, 0.005 + nrm.z * 0.047 * 0.62);
+          const nw = V3(nrm.x / 0.8, nrm.y / 1.15, nrm.z / 0.62).normalize(), down = V3(0, -1, 0), tg = down.sub(nw.clone().multiplyScalar(-nw.y)).normalize();
+          const ax = tg.multiplyScalar(0.93).add(nw.clone().multiplyScalar(0.36)).normalize(), L2 = 0.009 + r() * 0.004;
+          HH.push([new THREE.CylinderGeometry(0.0009, 0.0015, L2, 3), new THREE.Matrix4().compose(pnt.add(ax.clone().multiplyScalar(L2 * 0.42)), new THREE.Quaternion().setFromUnitVectors(upv, ax), V3(1, 1, 1))]);
+        }
+        K.merged(HH, o.hairyHands, el, { roughness: 0.9, metalness: 0 }).castShadow = false;
+      }
+      return { sh, el, th };
+    });
+    if (o.backpack) {
+      mk(BX(0.27, 0.36, 0.13), o.backpack, up, V3(0, 0.33, -0.17), F());
+      mk(BX(0.2, 0.12, 0.05), o.backpack, up, V3(0, 0.24, -0.245), F());
+      mk(BX(0.1, 0.008, 0.004), 0x3a3d42, up, V3(0, 0.3, -0.272), F({ metalness: 0.5, roughness: 0.4 }));
+      [-1, 1].forEach(sd => { const st = mk(BX(0.04, 0.5, 0.016), o.backpack, up, V3(0.085 * sd, 0.36, 0.112), F()); st.rotation.x = -0.12;
+        mk(BX(0.04, 0.42, 0.016), o.backpack, up, V3(0.085 * sd, 0.36, -0.095), F()); });
+    }
+    let walkie = null;
+    if (o.walkie) {
+      const radio = par2 => { const r = K.grp(par2); mk(BX(0.055, 0.11, 0.032), 0x1b1d20, r, null, F({ roughness: 0.5 })); mk(CY(0.006, 0.008, 0.08, 5), 0x111214, r, V3(0.016, 0.09, 0), F()); mk(BX(0.034, 0.03, 0.004), 0x3c8a3a, r, V3(0, 0.025, 0.017), { emissive: 0x3c8a3a, emissiveIntensity: 0.4, flatShading: true }); mk(CY(0.008, 0.008, 0.012, 5), 0xd23b2b, r, V3(-0.014, 0.06, 0), F()); return r; };
+      const belt = radio(root); belt.position.set(-0.17 * lr, 0.97, 0.06); belt.rotation.y = -0.6;
+      const hand = radio(arms[0].el); hand.position.set(0, -0.33, 0.03); hand.rotation.x = PI; hand.visible = false;
+      walkie = { belt, hand };
+    }
+    if (o.build) { g.scale.setScalar(o.build.h || 1); torso.scale.set(o.build.w || 1, 1, o.build.d || o.build.w || 1); arms.forEach(A => { A.sh.position.x *= o.build.w || 1; }); }
+    return { g, root, legs, up, torso, head, arms, tool: null, walkie };
   };
   // a: {x, z, ry, v, phase, reach, work, carry}
   K.poseHuman = function (H, a, t) {

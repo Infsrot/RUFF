@@ -96,12 +96,12 @@
   const build = {}, live = {};
   function refresh() {
     foot(); strip();
-    // the team lead reacts to each fix once the line is back up: thumbs up with a bonus, thumbs down if it took too long
+    // the Maintenance Group Lead reacts to each fix once the line is back up: thumbs up with a bonus, thumbs down if it took too long
     if (game.reacts && game.reacts.length) {
       const R = game.reacts.splice(0), r = R[R.length - 1];
       R.forEach(x => { if (DOG.Scene && DOG.Scene.leadReact) DOG.Scene.leadReact(x.good); });
-      toast(r.good ? `${r.tier}! Line back up ${fmtT(r.solve)} after the alarm.${r.pts ? ` +${r.pts} bonus.` : ''} Team lead gives you a thumbs up.`
-        : `Line back up after ${fmtT(r.solve)}. Too slow for a bonus, and the team lead gives you a thumbs down.`);
+      toast(r.good ? `${r.tier}! Line back up ${fmtT(r.solve)} after the alarm.${r.pts ? ` +${r.pts} bonus.` : ''} The Maintenance Group Lead gives you a thumbs up.`
+        : `Line back up after ${fmtT(r.solve)}. Too slow for a bonus, and the Maintenance Group Lead gives you a thumbs down.`);
     }
     if (DOG.Music && DOG.Music.alarm) DOG.Music.alarm(!!plc.v.Any_Alarm); // the fault song plays while an alarm is up
     $('almCnt').textContent = Object.keys(game.active).length || '';

@@ -6,7 +6,7 @@
   const PI = Math.PI;
   let K, L, Line, IO, V3, mk, RB, CAP, C, SPH, BX, at, lb, grp, merged, clamp, ease;
   let O, scene, showLbl = false, curW = null, T = 0, follow = false, ping = null, hmiAt = 0, watch = false, RDT = 0;
-  // round 5: where the maintenance team lead stands, just off the new hire square, facing the dogs
+  // round 5: where the Maintenance Group Lead stands, just off the new hire square, facing the dogs
   const LEAD = { x: 10.15, z: -0.2, ry: -0.25 };
   const HOV = [], DEV = {}, ROB = {}, ZN = {}, MISC = {};
   const POOL = { legs: new Map(), pallets: new Map(), carriers: new Map(), pdogs: new Map(), bolts: new Map() };
@@ -24,7 +24,7 @@
     st50: { t: [6.6, 0.3, 1.5], r: 7.4, th: -0.08, ph: 0.6 },
     tech: { t: [0.8, 1.0, 3.3], r: 4.6, th: 0.3, ph: 0.82 },
     tour: { t: [-1.0, 0.0, -0.4], r: 17, th: 0.0, ph: 0.52 },
-    // face to face with the team lead: the camera sits in front of him at eye height
+    // face to face with the Maintenance Group Lead: the camera sits in front of him at eye height
     lead: { t: [LEAD.x, 1.6, LEAD.z], r: 1.3, th: LEAD.ry, ph: 1.47 }
   };
 
@@ -1055,7 +1055,6 @@
     else {
       // tricks the sim runs (check-in, roaming, playing with other dogs) are shown as they are; spin is just walking in a circle
       if (d.tk) R.tr = d.tk.k === 'spin' ? null : { k: d.tk.k, t: d.tk.t, n: d.tk.n }; else if (st === 'roam' || st === 'checkin') R.tr = null; else trickStep(R, d, SDT);
-      if (st === 'checkin' && d.ck === 2 && !HELLO.has(d.id)) { HELLO.add(d.id); Scene.leadHello(d.x, d.z); }
       if (R.tr) poseTrick(R, R.tr, d.y, { hx: L.HIP_DX, hz: L.HIP_DZ, foot: 0.019 });
       else dogLegs(R, d.y, d.phase, v, L.HIP_DZ, d.crouch || 0, 0.019, 0, st === 'line' || st === 'ready' ? 0.03 * Math.sin(T * 0.8 + d.id) : 0);
     }
@@ -1068,17 +1067,17 @@
   // ---------- people and the AGV ----------
   function people() {
     // Nic: black cap with safety glasses on it, black sweatshirt, dark olive work pants, black shoes, black backpack, dark curly hair
-    MISC.tech = K.human(null, { t: 'Nic', s: 'maintenance tech, that\'s you. Pick where to go from the Nic tab', key: 'TECH', suit: 0x1d1e21, pants: 0x4b4a33, shoes: 0x141416, cap: 0x17181a, glasses: 1, curls: 0x2a1d16, backpack: 0x18191c, skin: 0xf0c9ab, hands: 1, logo: { fg: '#ffffff' } });
+    MISC.tech = K.lowHuman(null, { t: 'Nic', s: 'maintenance tech, that\'s you. Pick where to go from the Nic tab', key: 'TECH', suit: 0x1d1e21, pants: 0x4b4a33, shoes: 0x141416, cap: 0x17181a, glasses: 1, curls: 0x2a1d16, backpack: 0x18191c, skin: 0xf0c9ab, hands: 1, logo: { fg: '#ffffff' } });
     MISC.tool = grp(MISC.tech.arms[1].el, 0, -0.33, 0.04);
     mk(RB(0.06, 0.11, 0.03, 0.01), 0xf2b705, MISC.tool); mk(RB(0.045, 0.035, 0.004, 0.003), 0x223322, MISC.tool, V3(0, 0.025, 0.016), { emissive: 0x20ff60, emissiveIntensity: 0.4 });
     techProps();
     MISC.techA = { x: 0, z: 0, ry: 0, v: 0, phase: 0, reach: 0, lx: null, lz: null };
-    // round 5: the maintenance team lead. Same cap as Nic with RUFF. on the front, grey long sleeve button-up,
+    // round 5: the Maintenance Group Lead. Same cap as Nic with RUFF. on the front, grey long sleeve button-up,
     // baggy work pants, boots, safety glasses, short brown hair and a full beard, a radio. A bit shorter and stockier than Nic.
-    MISC.insp = K.human(null, { t: 'Maintenance team lead', s: 'runs the crew. Fix it fast and you get a thumbs up', key: 'LEAD', suit: 0x8d9297, pants: 0x2c3646, legR: 1.28, cargo: 1, belt: 0x2a2018,
-      shoes: 0x5e3d22, boots: 1, cap: 0x17181a, capText: 'RUFF.', eyeGlasses: 1, hair2: 0x5b3b22, beard: 0x4a2f1b, hairyHands: 0x3b2616, skin: 0xf0c9ab, hands: 1, button: 1, logo: { fg: '#1f56d6' }, thumbs: 1, walkie: 1, build: { h: 0.955, w: 1.1, d: 1.16 } });
+    MISC.insp = K.lowHuman(null, { t: 'Maintenance Group Lead', s: 'runs the crew. Fix it fast and you get a thumbs up', key: 'LEAD', suit: 0x8d9297, pants: 0x2c3646, legR: 1.28, cargo: 1, belt: 0x2a2018,
+      shoes: 0x5e3d22, boots: 1, cap: 0x17181a, capText: 'RUFF.', eyeGlasses: 1, hair2: 0x5b3b22, stubble: 0x4a2f1b, hairyHands: 0x3b2616, skin: 0xf0c9ab, hands: 1, button: 1, logo: { fg: '#1f56d6' }, thumbs: 1, walkie: 1, build: { h: 0.955, w: 1.1, d: 1.16 } });
     MISC.inspA = { x: LEAD.x, z: LEAD.z, ry: LEAD.ry, v: 0, phase: 0, reach: 0 };
-    MISC.leadI = { bit: null, bt: 0, k: 0, rest: 2.5, last: '', seed: 0, react: null, talk: 0, n: 0 };
+    MISC.leadI = { bit: null, react: null, talk: 0, n: 0 };
     // AGV with a cart of cartons runs up and down the back aisle
     const a = grp(null); lb(a, 'AGV', 'automatic cart, brings parts down the back aisle. Scenery, not on the PLC', 'AGV');
     mk(RB(1.3, 0.3, 0.8, 0.05), 0xd9dcda, a, V3(0, 0.2, 0), { roughness: 0.5, metalness: 0.3 });
@@ -1373,7 +1372,7 @@
     ['BF1', 'BF2'].forEach(f => { const on = w.zones.B.airP > 60; MISC[f].rotation.y = on ? 0.012 * Math.sin(T * 50) : 0; MISC[f].position.y = on ? 0.0015 * Math.sin(T * 63) : 0; });
     MISC.padRing.material.emissiveIntensity = w.chain && w.chain.ST5_Test_OK && w.chain.ST5_Test_OK.sensorOut ? 1.6 + 0.5 * Math.sin(T * 5) : 0.12;
     MISC.beacon.material.emissiveIntensity = plc.v.Line_Auto ? 1.2 : 0.1;
-    updLead(sdt > 0 ? Math.min(RDT || sdt, 0.25) : 0); // real time, so he idles at his own pace at 10x too
+    updLead(w, sdt > 0 ? Math.min(RDT || sdt, 0.25) : 0); // reactions and talking run in real time; his walk and bits follow the sim
     if (sdt > 0) agvStep(sdt);
     MISC.agvL.material.emissiveIntensity = 0.6 + 0.6 * Math.sin(T * 3);
     updAqua(dt);
@@ -1566,67 +1565,91 @@
   }
 
 
-  // ---------- round 5: the maintenance team lead ----------
-  // Arms crossed is his resting pose. Idle bits and reactions lay over it the same way Nic's bits do.
+  // ---------- the Maintenance Group Lead ----------
+  // round 8: he walks the shop (line.js moves him and times his bits). Arms crossed is his resting pose; walking swings
+  // the arms; a bit lays its pose over the crossed arms. Reactions (thumbs) and talking cut in over everything.
   // Joint keys: aR/aL shoulders (x forward, y twist, z out), eR/eL elbows (x bend, y twist), up = upper body, h = head,
-  // knee = sink into the knees, tap = toe tapping, shrug = shoulders up, radio = walkie in hand, thumb = show the thumb.
+  // tap = toe tapping, shrug = shoulders up, radio = walkie in hand, thumb = show the thumb,
+  // rx = hips side to side, bob = hips up and down, ty = turn at the hips, kn = bend both knees, stp = step in place
   const CROSS = { aRx: -0.46, aRy: 1.3, aRz: 0.06, eRx: -1.72, aLx: -0.54, aLy: -1.3, aLz: -0.06, eLx: -1.55 };
+  const env = (u, a, b) => ease(u / a) * (1 - ease((u - (1 - b)) / b));
+  // the robot dance: snaps between stiff poses. [aRx, aRz, eRx, aLx, aLz, eLx, hy, ty]
+  const ROBO = [[-1.5, 0, 0, -0.2, 0.1, -1.5, 0, 0], [-1.5, 0, -1.5, -1.5, 0, 0, 0.5, 0.3], [0, -1.45, -1.55, 0, 1.45, -1.55, 0, 0],
+    [-0.2, -0.1, -1.5, -1.5, 0, 0, -0.5, -0.3], [-2.9, -0.2, 0, -0.3, 0.2, -1.2, 0, 0], [-0.9, 0, -0.8, -0.9, 0, -0.8, 0, 0]];
   const LEAD_BITS = {
-    look: { d: 5.2, f: (t, r) => ({ hy: (r < 0.5 ? -1 : 1) * 0.75 * Math.sin(Math.min(1, t / 5.2) * PI), hx: -0.04 }) },
-    radio: { d: 5, radio: 1, f: t => { const u = t / 5, up = ease(u / 0.16) * (1 - ease((u - 0.84) / 0.14)); return { aRx: -0.45 * up, aRy: 0.25 * up, aRz: -0.12 * up, eRx: -2.3 * up, eRy: 0, hx: 0.12 * up, hy: 0.25 * up, upz: 0.015 * Math.sin(t * 11) * up }; } },
-    watch: { d: 3.8, f: t => { const u = t / 3.8, up = ease(u / 0.18) * (1 - ease((u - 0.8) / 0.18)); return { aLx: -1.1 * up, aLy: -0.6 * up, aLz: 0.25 * up, eLx: -1.55 * up, hx: 0.42 * up, hy: 0.28 * up, tap: u > 0.3 && u < 0.75 ? 1 : 0 }; } },
-    beard: { d: 4.4, f: t => { const u = t / 4.4, up = ease(u / 0.18) * (1 - ease((u - 0.82) / 0.16)); return { aRx: -0.75 * up, aRy: 0.45 * up, aRz: -0.05, eRx: -2.35 * up + 0.08 * Math.sin(t * 13) * up, hx: -0.12 * up, hy: -0.2 * up, hz: 0.08 * up }; } },
-    tap: { d: 4.2, f: t => ({ tap: 1, hx: 0.04 * Math.sin(t * 9), hy: 0.2 * Math.sin(t * 0.9) }) },
-    stretch: { d: 3.8, rin: 0.6, f: t => { const u = t / 3.8, up = Math.sin(Math.min(1, u) * PI); return { aRx: -2.7 * up, aRy: 0, aRz: -0.55 * up, eRx: -2.1 * up, aLx: -2.7 * up, aLy: 0, aLz: 0.55 * up, eLx: -2.1 * up, upx: -0.16 * up, hx: -0.3 * up }; } },
-    shrug: { d: 2.6, f: t => { const s2 = Math.max(0, Math.sin(Math.min(1, t / 2.6) * PI * 2)); return { shrug: s2, hz: 0.12 * s2, hx: -0.05 * s2, aRx: -0.35, aRy: 0, aRz: -0.35 * s2, eRx: -1.5, eRy: -0.9 * s2, aLx: -0.35, aLy: 0, aLz: 0.35 * s2, eLx: -1.5, eLy: 0.9 * s2 }; } },
-    nod: { d: 3, f: t => ({ hx: 0.22 * Math.max(0, Math.sin(t * 5.5)), hy: -0.35 }) },
-    // round 6: a new dog checks in. He looks over at it and nods (seed = which way to look)
-    hi: { d: 3.4, f: (t, r) => ({ hx: 0.2 * Math.max(0, Math.sin(t * 5)), hy: r }) }
+    look: { f: (t, r) => ({ hy: (r < 0.5 ? -1 : 1) * 0.75 * Math.sin(Math.min(1, t / 5.2) * PI), hx: -0.04 }) },
+    radio: { radio: 1, f: t => { const u = t / 5, up = ease(u / 0.16) * (1 - ease((u - 0.84) / 0.14)); return { aRx: -0.45 * up, aRy: 0.25 * up, aRz: -0.12 * up, eRx: -2.3 * up, eRy: 0, hx: 0.12 * up, hy: 0.25 * up, upz: 0.015 * Math.sin(t * 11) * up }; } },
+    watch: { f: t => { const u = t / 3.8, up = ease(u / 0.18) * (1 - ease((u - 0.8) / 0.18)); return { aLx: -1.1 * up, aLy: -0.6 * up, aLz: 0.25 * up, eLx: -1.55 * up, hx: 0.42 * up, hy: 0.28 * up, tap: u > 0.3 && u < 0.75 ? 1 : 0 }; } },
+    beard: { f: t => { const u = t / 4.4, up = ease(u / 0.18) * (1 - ease((u - 0.82) / 0.16)); return { aRx: -0.75 * up, aRy: 0.45 * up, aRz: -0.05, eRx: -2.35 * up + 0.08 * Math.sin(t * 13) * up, hx: -0.12 * up, hy: -0.2 * up, hz: 0.08 * up }; } },
+    tap: { f: t => ({ tap: 1, hx: 0.04 * Math.sin(t * 9), hy: 0.2 * Math.sin(t * 0.9) }) },
+    stretch: { rin: 0.6, f: t => { const u = t / 3.8, up = Math.sin(Math.min(1, u) * PI); return { aRx: -2.7 * up, aRy: 0, aRz: -0.55 * up, eRx: -2.1 * up, aLx: -2.7 * up, aLy: 0, aLz: 0.55 * up, eLx: -2.1 * up, upx: -0.16 * up, hx: -0.3 * up }; } },
+    shrug: { f: t => { const s2 = Math.max(0, Math.sin(Math.min(1, t / 2.6) * PI * 2)); return { shrug: s2, hz: 0.12 * s2, hx: -0.05 * s2, aRx: -0.35, aRy: 0, aRz: -0.35 * s2, eRx: -1.5, eRy: -0.9 * s2, aLx: -0.35, aLy: 0, aLz: 0.35 * s2, eLx: -1.5, eLy: 0.9 * s2 }; } },
+    nod: { f: t => ({ hx: 0.22 * Math.max(0, Math.sin(t * 5.5)), hy: -0.35 }) },
+    // a new dog checks in or a dog shows off for him: he looks over and nods (seed = which way to look)
+    hi: { f: (t, r) => ({ hx: 0.2 * Math.max(0, Math.sin(t * 5)), hy: r }) },
+    // round 8 dances: a two-step with finger snaps, the robot, the sprinkler
+    sway: { rin: 0.5, f: t => { const b = t * PI * 2 * 0.9, s1 = Math.sin(b); return { rx: 0.05 * s1, ty: 0.14 * s1, upz: -0.06 * s1, hz: 0.09 * s1, hx: 0.06 * Math.abs(Math.sin(b * 2)), bob: -0.02 * Math.abs(s1), stp: 1, sb: b,
+      aRx: -0.4, aRy: 0, aRz: -0.3, eRx: -1.55 + 0.25 * Math.sin(b * 2), eRy: 0, aLx: -0.4, aLy: 0, aLz: 0.3, eLx: -1.55 + 0.25 * Math.sin(b * 2 + PI), eLy: 0 }; } },
+    robot: { rin: 0.25, f: t => { const T0 = 0.52, i = Math.floor(t / T0), f = ease(Math.min(1, (t - i * T0) / 0.11)), A = ROBO[(i + 5) % 6], B = ROBO[i % 6], m = j => A[j] + (B[j] - A[j]) * f;
+      return { aRx: m(0), aRy: 0, aRz: m(1), eRx: m(2), eRy: 0, aLx: m(3), aLy: 0, aLz: m(4), eLx: m(5), eLy: 0, hy: m(6), ty: m(7), hx: 0, bob: -0.018 * (1 - f) }; } },
+    sprinkler: { rin: 0.45, f: t => { const p = (t % 2.6) / 2.6, ty = p < 0.75 ? -0.55 + 1.1 * Math.floor(p / 0.75 * 7) / 6 : 0.55 - 1.1 * ease((p - 0.75) / 0.25);
+      return { aLx: -2.65, aLy: 0, aLz: 0.75, eLx: -2.25, eLy: 0, aRx: -1.5, aRy: 0, aRz: -0.08, eRx: -0.08, eRy: 0, ty, hy: ty * 0.45, hx: -0.04, tap: 1, bob: p < 0.75 ? -0.012 * Math.abs(Math.sin(p * 7 * PI)) : 0 }; } },
+    // being silly: air guitar with a windmill finish, the chicken dance, pretending to be one of the robot arms
+    guitar: { rin: 0.4, f: (t, r) => { const u = t / 5.4, wind = u > 0.72 && u < 0.95;
+      return { aLx: -0.95, aLy: -0.55, aLz: 0.65, eLx: -0.55, eLy: 0, aRx: wind ? -((t * 9) % (2 * PI)) : -0.55, aRy: wind ? 0 : 0.45, aRz: wind ? -0.25 : -0.22, eRx: wind ? -0.1 : -1.35 + 0.38 * Math.sin(t * 15), eRy: 0,
+        hx: 0.28 * Math.max(0, Math.sin(t * 7.5)), hy: -0.25, upx: 0.12, kn: 0.22, ty: -0.2, bob: -0.012 * Math.abs(Math.sin(t * 7.5)) }; } },
+    chicken: { rin: 0.35, f: t => { const u = t / 5.6, fl = Math.max(0, Math.sin(t * 13)), sq = u > 0.5 ? env((u - 0.5) / 0.5, 0.2, 0.2) : 0;
+      return { aRx: -0.25, aRy: 0, aRz: -0.2 - 0.65 * fl * (1 - sq), eRx: -2.45, eRy: 0, aLx: -0.25, aLy: 0, aLz: 0.2 + 0.65 * fl * (1 - sq), eLx: -2.45, eLy: 0,
+        hx: 0.24 * Math.max(0, Math.sin(t * 6.5)) * (1 - sq), kn: 0.38 * sq, ty: 0.3 * Math.sin(t * 9) * sq, rx: 0.03 * Math.sin(t * 9) * sq, bob: -0.015 * fl }; } },
+    robotarm: { rin: 0.4, f: t => { const u = t / 6.4, s1 = Math.round(Math.sin(t * 1.4) * 4) / 4, s2 = Math.round(Math.cos(t * 1.1) * 4) / 4, weld = u > 0.62 && u < 0.84;
+      return { aRx: -1.25 + 0.45 * s1, aRy: 0, aRz: -0.1, eRx: -0.9 + 0.35 * s2 + (weld ? 0.05 * Math.sin(t * 70) : 0), eRy: 0, aLx: 0.15, aLy: -0.7, aLz: 0.55, eLx: -1.7, eLy: 0,
+        ty: 0.35 * Math.round(Math.sin(t * 0.8) * 3) / 3, hy: 0.2 * s2, hx: 0.15 + (weld ? 0.12 : 0), upx: weld ? 0.1 : 0.03 }; } },
+    // touching things: pats the plant's leaves then smells it; knocks on the fish tank then looks in; waves at the fish
+    plant: { rin: 0.5, f: t => { const u = t / 5.6, reach = env(u, 0.12, 0.45), sniff = u > 0.5 ? env((u - 0.5) / 0.5, 0.25, 0.35) : 0;
+      return { aRx: -1.35 * reach + 0.08 * Math.sin(t * 9) * reach, aRy: 0, aRz: -0.12 * reach, eRx: -0.45 * reach - 0.05, eRy: 0, upx: 0.06 * reach + 0.2 * sniff, hx: 0.05 + 0.15 * sniff, hy: 0, hz: 0.06 * sniff }; } },
+    knock: { rin: 0.45, f: t => { const u = t / 5.2, reach = env(u, 0.12, 0.5), kn2 = (u > 0.14 && u < 0.24) || (u > 0.28 && u < 0.38) ? Math.max(0, Math.sin(t * 22)) : 0, look = u > 0.42 ? env((u - 0.42) / 0.58, 0.2, 0.25) : 0;
+      return { aRx: -1.3 * reach, aRy: 0, aRz: -0.06 * reach, eRx: -1.1 * reach - 0.28 * kn2, eRy: 0, upx: 0.05 * reach + 0.16 * look, hx: -0.05 * look, hy: 0.35 * Math.sin(t * 1.4) * look }; } },
+    fish: { rin: 0.45, f: t => { const u = t / 5.2, up = env(u, 0.15, 0.2);
+      return { aRx: -1.4 * up, aRy: 0.35 * Math.sin(t * 1.25) * up, aRz: -0.1 * up, eRx: -0.75 * up, eRy: 0.4 * Math.sin(t * 8) * up, upx: 0.12 * up, hx: 0, hy: 0.3 * Math.sin(t * 1.25) * up }; } }
   };
   const REACT = {
     up: { d: 2.8, f: t => { const u = t / 2.8, up = ease(u / 0.14) * (1 - ease((u - 0.86) / 0.14)); return { thumb: up > 0.5 ? 1 : 0, aRx: -0.85 * up, aRy: 0, aRz: -0.2 * up, eRx: -1.2 * up - 0.12 * Math.max(0, Math.sin(t * 9)) * up, eRy: 0, hx: 0.16 * Math.max(0, Math.sin(t * 6)) * up, upx: -0.04 * up }; } },
     down: { d: 2.8, f: t => { const u = t / 2.8, up = ease(u / 0.14) * (1 - ease((u - 0.86) / 0.14)); return { thumb: up > 0.5 ? 1 : 0, aRx: -0.85 * up, aRy: 0, aRz: -0.2 * up, eRx: -1.05 * up, eRy: PI * up, hy: 0.32 * Math.sin(t * 8) * up, hx: 0.1 * up, upx: 0.08 * up }; } },
     talk: { d: 1e9, f: t => ({ hx: 0.05 * Math.sin(t * 7.3), hy: 0.12 * Math.sin(t * 1.6), hz: 0.04 * Math.sin(t * 2.3), upz: 0.015 * Math.sin(t * 3.1) }) }
   };
-  let LBAG = [];
-  function nextLeadBit() {
-    const I = MISC.leadI;
-    if (!LBAG.length) { LBAG = Object.keys(LEAD_BITS); for (let i = LBAG.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [LBAG[i], LBAG[j]] = [LBAG[j], LBAG[i]]; } if (LBAG[LBAG.length - 1] === I.last) LBAG.unshift(LBAG.pop()); }
-    return (I.last = LBAG.pop());
-  }
-  Scene.leadHello = function (x, z) {
-    const I = MISC.leadI, A = MISC.inspA; if (!I || !A || I.react) return;
-    I.bit = 'hi'; I.bt = 0; I.k = 0; I.seed = clamp(K.angd(Math.atan2(x - A.x, z - A.z), A.ry), -0.9, 0.9);
-  };
   Scene.leadReact = function (good) { const I = MISC.leadI; if (!I) return; I.react = { k: good ? 'up' : 'down', t: 0, a: 0 }; I.n++; if (watch) { const L2 = (DOG.LEAD_SAYS || {})[good ? 'good' : 'bad'] || []; if (L2.length) { Q.text = L2[Math.floor(Math.random() * L2.length)]; Q.t = 0; Q.next = 0; } } };
-  function updLead(dt) {
-    const H = MISC.insp, A = MISC.inspA, I = MISC.leadI; if (!H || !I) return;
-    // a reaction cuts in over everything; while you watch him face to face he talks; otherwise idle bits with rests between
+  function updLead(w, dt) {
+    const H = MISC.insp, A = MISC.inspA, I = MISC.leadI, G = w && w.lead; if (!H || !I || !G) return;
+    A.x = G.x; A.z = G.z; A.ry = G.ry; A.v = G.v; A.phase = G.phase;
+    G.hold = watch ? 1 : 0;
+    // a reaction cuts in over everything; while he talks (face to face, or a joke bubble) his head moves with the words;
+    // otherwise the bit the sim says he's doing
     let P = null, k = 0;
+    const LB = Line.LBIT || {};
     if (I.react) {
       const R = I.react; R.t += dt; P = REACT[R.k].f(R.t); k = 1;
       if (R.t >= REACT[R.k].d) I.react = null;
-      I.k = 0; I.bit = null;
+      I.bit = null;
     } else if (watch && Q.shown) { I.talk += dt; P = REACT.talk.f(I.talk); k = Math.min(1, I.talk * 3); I.bit = null; }
     else {
       I.talk = 0;
+      I.bit = G.bit && LEAD_BITS[G.bit] ? G.bit : null;
       if (I.bit) {
-        I.bt += dt; const B = LEAD_BITS[I.bit], end = I.bt >= B.d;
-        I.k = end ? Math.max(0, I.k - dt * 4) : Math.min(1, I.k + dt / (B.rin || 0.35));
-        if (end && I.k <= 0) { I.bit = null; I.rest = 2 + Math.random() * 3.5; }
-        else { P = B.f(I.bt, I.seed); k = ease(I.k); }
-      } else { I.rest -= dt; if (I.rest <= 0) { I.bit = nextLeadBit(); I.bt = 0; I.k = 0; I.seed = Math.random(); } }
+        const B = LEAD_BITS[I.bit], d = LB[I.bit] || 4, t = G.bt;
+        k = ease(Math.min(1, t / (B.rin || 0.35))) * ease(Math.min(1, (d - t) / 0.3));
+        P = B.f(t, G.seed);
+      } else if (Q.shown && G.v < 0.05) { I.talk += dt; P = REACT.talk.f(I.talk); k = Math.min(1, I.talk * 3); }
     }
     K.poseHuman(H, A, T);
-    // reset the joints poseHuman leaves alone, then cross the arms, then lay the bit over that
-    const Rr = H.arms[0], Ll = H.arms[1];
+    // reset the joints poseHuman leaves alone, then cross the arms (less while walking), then lay the bit over that
+    const Rr = H.arms[0], Ll = H.arms[1], cw = 1 - ease(G.v / 0.3);
     [Rr, Ll].forEach(a => { a.sh.rotation.y = 0; a.el.rotation.y = 0; a.el.rotation.z = 0; a.sh.position.y = 0.53; });
-    Ll.sh.rotation.z = 0.07; H.up.rotation.z = 0; H.head.rotation.z = 0; H.root.rotation.y = 0;
-    Rr.sh.rotation.set(CROSS.aRx, CROSS.aRy, CROSS.aRz); Rr.el.rotation.x = CROSS.eRx;
-    Ll.sh.rotation.set(CROSS.aLx, CROSS.aLy, CROSS.aLz); Ll.el.rotation.x = CROSS.eLx;
-    H.up.rotation.x = 0.02; H.head.rotation.y = 0.12 * Math.sin(T * 0.35); H.head.rotation.x = -0.03;
-    H.torso.scale.y = 1 + 0.014 * Math.sin(T * 1.6);
-    const showThumb = !!(P && P.thumb && k > 0.5), radio = !!(I.bit && LEAD_BITS[I.bit].radio && I.k > 0.4);
+    Ll.sh.rotation.z = 0.07; H.up.rotation.z = 0; H.head.rotation.z = 0; H.root.rotation.y = 0; H.root.position.x = 0;
+    const mix = (o, ax, v) => { o.rotation[ax] += (v - o.rotation[ax]) * cw; };
+    mix(Rr.sh, 'x', CROSS.aRx); mix(Rr.sh, 'y', CROSS.aRy); mix(Rr.sh, 'z', CROSS.aRz); mix(Rr.el, 'x', CROSS.eRx);
+    mix(Ll.sh, 'x', CROSS.aLx); mix(Ll.sh, 'y', CROSS.aLy); mix(Ll.sh, 'z', CROSS.aLz); mix(Ll.el, 'x', CROSS.eLx);
+    if (cw > 0.99) { H.up.rotation.x = 0.02; H.head.rotation.y = 0.12 * Math.sin(T * 0.35); H.head.rotation.x = -0.03; H.torso.scale.y = 1 + 0.014 * Math.sin(T * 1.6); }
+    const showThumb = !!(P && P.thumb && k > 0.5), radio = !!(I.bit && LEAD_BITS[I.bit].radio && k > 0.4);
     if (Rr.th) Rr.th.visible = showThumb;
     if (H.walkie) { H.walkie.hand.visible = radio; H.walkie.belt.visible = !radio; }
     if (!P || k <= 0) return;
@@ -1634,36 +1657,62 @@
     to(Rr.sh, 'x', P.aRx); to(Rr.sh, 'y', P.aRy); to(Rr.sh, 'z', P.aRz); to(Rr.el, 'x', P.eRx); to(Rr.el, 'y', P.eRy);
     to(Ll.sh, 'x', P.aLx); to(Ll.sh, 'y', P.aLy); to(Ll.sh, 'z', P.aLz); to(Ll.el, 'x', P.eLx); to(Ll.el, 'y', P.eLy);
     to(H.up, 'x', P.upx); to(H.up, 'z', P.upz); to(H.head, 'x', P.hx); to(H.head, 'y', P.hy); to(H.head, 'z', P.hz);
+    if (P.ty) H.root.rotation.y = P.ty * k;
+    if (P.rx) H.root.position.x = P.rx * k;
     if (P.shrug) { Rr.sh.position.y += 0.04 * P.shrug * k; Ll.sh.position.y += 0.04 * P.shrug * k; }
     if (P.tap) { const L1 = H.legs[0], b = Math.max(0, Math.sin(T * 10)) * k * P.tap; L1.ank.rotation.x -= 0.4 * b; L1.knee.rotation.x += 0.05 * b; }
+    if (P.stp) H.legs.forEach((Lg, i) => { const lift = Math.max(0, Math.sin(P.sb + i * PI)) * k * P.stp * 0.28; Lg.hip.rotation.x -= lift; Lg.knee.rotation.x += 2 * lift; Lg.ank.rotation.x -= lift; });
+    if (P.kn) { const b = P.kn * k; H.legs.forEach(Lg => { Lg.hip.rotation.x -= b; Lg.knee.rotation.x += 2 * b; Lg.ank.rotation.x -= b; }); H.root.position.y -= 0.85 * (1 - Math.cos(b)); }
+    if (P.bob) H.root.position.y += P.bob * k;
   }
-  // the speech bubble over his head in the Watch out for team lead view
-  const Q = { t: 0, next: 0, text: '', shown: false, el: null };
-  let QBAG = [];
+  // the speech bubble over his head: every so often wherever he is, and every 9 s while you watch him face to face.
+  // The jokes come off one shuffled deck that's kept between visits, so none repeats until all have been told.
+  const Q = { t: 0, next: 0, text: '', shown: false, el: null, amb: 20 + Math.random() * 15, up: 0 };
+  let QBAG = null;
   function nextQuip() {
     const all = DOG.QUIPS || ['...'];
+    if (!QBAG) { QBAG = []; try { const s = JSON.parse(localStorage.getItem('dog.jokes') || 'null'); if (s && s.n === all.length && Array.isArray(s.left)) QBAG = s.left.filter(i => Number.isInteger(i) && i >= 0 && i < all.length); } catch (e) { /* private mode: deck lives for this visit */ } }
     if (!QBAG.length) { QBAG = all.map((_, i) => i); for (let i = QBAG.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [QBAG[i], QBAG[j]] = [QBAG[j], QBAG[i]]; } }
-    return all[QBAG.pop()];
+    const i = QBAG.pop();
+    try { localStorage.setItem('dog.jokes', JSON.stringify({ n: all.length, left: QBAG })); } catch (e) { /* fine */ }
+    return all[i];
   }
-  function stopWatch() { watch = false; Q.shown = false; if (Q.el) Q.el.hidden = true; }
+  function quipHide() { Q.shown = false; if (Q.el) Q.el.hidden = true; }
+  function stopWatch() { watch = false; quipHide(); Q.amb = 26 + Math.random() * 18; }
   Scene.quip = () => { if (!watch) return null; Q.text = nextQuip(); Q.t = 0; Q.next = 0; return Q.text; };
-  function quipStep(dt) {
-    if (!watch) return;
+  // where his head is on screen, or null when he's off screen or behind the camera
+  function leadOnScreen() {
+    const H = MISC.insp; if (!H || !O) return null;
+    H.head.updateMatrixWorld(true);
+    const p = H.head.getWorldPosition(V3(0, 0, 0)).add(V3(0, 0.2, 0)).project(K.camera);
+    return p.z < 1 && Math.abs(p.x) < 0.92 && Math.abs(p.y) < 0.92 ? p : null;
+  }
+  function quipShow(text, mini) {
     if (!Q.el) { Q.el = document.createElement('div'); Q.el.className = 'quip lblAvoid'; Q.el.setAttribute('role', 'status'); Q.el.hidden = true; O.stage.appendChild(Q.el); }
-    Q.t += dt;
-    if (Q.t >= Q.next && !Q.shown) { Q.shown = true; Q.el.innerHTML = ''; const b = document.createElement('b'); b.textContent = 'Maintenance team lead'; const sp = document.createElement('span'); sp.textContent = DOG.nm(Q.text); Q.el.append(b, sp); Q.el.hidden = false; Q.el.classList.remove('pop'); void Q.el.offsetWidth; Q.el.classList.add('pop'); Q.since = 0; }
-    if (Q.shown) {
+    Q.text = text; Q.shown = true; Q.since = 0; Q.el.innerHTML = '';
+    const b = document.createElement('b'); b.textContent = 'Maintenance Group Lead'; const sp = document.createElement('span'); sp.textContent = DOG.nm(Q.text);
+    Q.el.append(b, sp); Q.el.classList.toggle('mini', !!mini); Q.el.hidden = false; Q.el.classList.remove('pop'); void Q.el.offsetWidth; Q.el.classList.add('pop');
+  }
+  function quipStep(dt) {
+    if (watch) {
+      Q.t += dt;
+      if (Q.t >= Q.next && !Q.shown) quipShow(Q.text, false);
+      if (!Q.shown) return;
       Q.since += dt;
       if (Q.el.lastChild && Q.el.lastChild.textContent !== DOG.nm(Q.text)) Q.el.lastChild.textContent = DOG.nm(Q.text);
       // a new one every 9 seconds while you stay
       if (Q.since > 9) { Q.text = nextQuip(); Q.since = 0; Q.el.classList.remove('pop'); void Q.el.offsetWidth; Q.el.classList.add('pop'); }
-      const H = MISC.insp; H.head.updateMatrixWorld(true);
-      const p = H.head.getWorldPosition(V3(0, 0, 0)).add(V3(0, 0.2, 0)).project(K.camera), r = O.stage.getBoundingClientRect();
-      const W = Q.el.offsetWidth, Hh = Q.el.offsetHeight, sx = (p.x * 0.5 + 0.5) * r.width, sy = (-p.y * 0.5 + 0.5) * r.height;
-      const left = clamp(sx + 36, 8, r.width - W - 8), top = clamp(sy - Hh - 6, 8, r.height - Hh - 8);
-      Q.el.style.left = left + 'px'; Q.el.style.top = top + 'px';
-      Q.el.style.setProperty('--tx', clamp(sx - left, 14, W - 14) + 'px');
+    } else {
+      // round 8: wherever he is, every half minute or so, if you can see him
+      if (Q.shown) { Q.since += dt; if (Q.since > 8 || !leadOnScreen()) { quipHide(); Q.amb = 24 + Math.random() * 22; } }
+      else if ((Q.amb -= dt) <= 0) { if (leadOnScreen() && !document.hidden) quipShow(nextQuip(), true); else Q.amb = 3; }
+      if (!Q.shown) return;
     }
+    const p = leadOnScreen() || MISC.insp.head.getWorldPosition(V3(0, 0, 0)).add(V3(0, 0.2, 0)).project(K.camera), r = O.stage.getBoundingClientRect();
+    const W = Q.el.offsetWidth, Hh = Q.el.offsetHeight, sx = (p.x * 0.5 + 0.5) * r.width, sy = (-p.y * 0.5 + 0.5) * r.height;
+    const left = clamp(sx + (watch ? 36 : -W / 2 + 18), 8, r.width - W - 8), top = clamp(sy - Hh - 6, 8, r.height - Hh - 8);
+    Q.el.style.left = left + 'px'; Q.el.style.top = top + 'px';
+    Q.el.style.setProperty('--tx', clamp(sx - left, 14, W - 14) + 'px');
   }
 
   // ---------- hover and pick ----------
@@ -1754,6 +1803,7 @@
     // Follow Nic: over his shoulder from behind, so he and what he's working on are both in view and nothing
     // he's facing (bench, panel, a fence) ends up between him and the camera. Swings around slowly as he turns.
     if (follow) { const g = K.cam.goal; g.t.set(w.tech.x, 1.0, w.tech.z); g.th += K.angd(followTh(w.tech), g.th) * Math.min(1, dt * 1.6); g.ph += (followPh(w.tech) - g.ph) * Math.min(1, dt * 2); }
+    if (watch && w.lead) { const g = K.cam.goal, G = w.lead; g.t.set(G.x, 1.6, G.z); g.th += K.angd(G.ry, g.th) * Math.min(1, dt * 3); }
     if (tour) tourStep(w, dt);
     if (MISC.waveT > 0) MISC.waveT = Math.max(0, MISC.waveT - dt);
     K.camUpdate(dt);
@@ -1797,10 +1847,12 @@
   Scene.view = function (name, snap) {
     const c = CAMS[name]; if (!c) return;
     follow = name === 'tech'; tour = name === 'tour' ? { i: -1, t: 99 } : null; K.cam.rate = tour ? 1.4 : name === 'lead' ? 2.6 : 6;
-    if (name === 'lead') { watch = true; Q.t = 0; Q.next = 0.9; Q.text = nextQuip(); } else stopWatch();
+    if (name === 'lead') { if (!watch) quipHide(); watch = true; Q.t = 0; Q.next = 0.9; Q.text = nextQuip(); } else stopWatch();
     if (follow) MISC.waveT = 2.6;
-    const t = follow && curW ? V3(curW.tech.x, 1.0, curW.tech.z) : V3(c.t[0], c.t[1], c.t[2]);
-    const th = follow && curW ? K.cam.cur.th + K.angd(followTh(curW.tech), K.cam.cur.th) : c.th + (portrait(c) ? PI / 2 : 0);
+    // round 8: he walks around, so face to face goes to wherever he is, in front of his face
+    const G = name === 'lead' && curW && curW.lead;
+    const t = follow && curW ? V3(curW.tech.x, 1.0, curW.tech.z) : G ? V3(G.x, 1.6, G.z) : V3(c.t[0], c.t[1], c.t[2]);
+    const th = follow && curW ? K.cam.cur.th + K.angd(followTh(curW.tech), K.cam.cur.th) : G ? K.cam.cur.th + K.angd(G.ry, K.cam.cur.th) : c.th + (portrait(c) ? PI / 2 : 0);
     K.setGoal({ t, r: camR(c), th, ph: follow && curW ? followPh(curW.tech) : c.ph }, snap);
     Scene.onView && Scene.onView(name);
   };

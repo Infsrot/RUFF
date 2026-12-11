@@ -53,15 +53,15 @@ button{cursor:pointer}
   background:radial-gradient(90% 60% at 50% -12%,#5fd0f0 0%,#1a93c2 24%,#0c6994 46%,transparent 78%),
     radial-gradient(60% 40% at 12% 100%,#0f5a4a 0%,transparent 70%),
     linear-gradient(180deg,#0b6a93 0%,#09496f 38%,#062a44 72%,#041a2c 100%)}
-.aqua .rays{position:absolute;left:-25%;right:-25%;top:-5%;height:80%;transform-origin:50% 0;
-  background:repeating-linear-gradient(98deg,transparent 0 70px,#c8f6ff17 70px 110px,transparent 110px 190px,#ffffff0f 190px 214px,transparent 214px 300px);
-  -webkit-mask-image:linear-gradient(180deg,#000 0%,transparent 90%);mask-image:linear-gradient(180deg,#000 0%,transparent 90%);animation:sway 16s ease-in-out infinite alternate}
+.aqua .rays{position:absolute;left:-25%;right:-25%;top:-5%;height:80%;transform-origin:50% 0;opacity:var(--ray-o,1);
+  background:repeating-linear-gradient(var(--ray-a,98deg),transparent 0 70px,#c8f6ff17 70px 110px,transparent 110px 190px,#ffffff0f 190px 214px,transparent 214px 300px);
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,transparent 90%);mask-image:linear-gradient(180deg,#000 0%,transparent 90%);animation:sway var(--ray-t,16s) ease-in-out infinite alternate}
 @keyframes sway{from{transform:skewX(-5deg) translateX(-2%)}to{transform:skewX(5deg) translateX(2%)}}
 .aqua .bub{position:absolute;bottom:-60px;border-radius:50%;border:1px solid #d6f8ff55;
   background:radial-gradient(circle at 32% 28%,#ffffffd9 0 10%,#ffffff2b 24%,#7fe6ff0a 58%,#9feeff40 74%,transparent 76%);animation:rise linear infinite}
 @keyframes rise{to{transform:translate(var(--dx),-120vh)}}
-.aqua .kelp{position:absolute;bottom:0;height:46vh;width:auto;opacity:.75}
-.aqua .kl{left:-2vw}.aqua .kr{right:-2vw;transform:scaleX(-1)}
+.aqua .kelp{position:absolute;bottom:0;height:46vh;width:auto;opacity:var(--kelp-o,.75)}
+.aqua .kl{left:var(--kelp-l,-2vw);height:var(--kelp-hl,46vh)}.aqua .kr{right:var(--kelp-r,-2vw);height:var(--kelp-hr,46vh);transform:scaleX(-1)}
 .aqua .kelp path{transform-origin:50% 100%;animation:kelp 9s ease-in-out infinite alternate}
 .aqua .kelp path:nth-child(2n){animation-duration:12s;animation-delay:-4s}
 html[data-bd=hills] .aqua .kelp,html[data-bd=vines] .aqua .kelp,html[data-bd=none] .aqua .kelp{display:none}
@@ -363,7 +363,7 @@ label.tog{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(-
   .wideBtn{display:none}
 }
 @media (max-width:560px){.hdr{padding:10px 12px}.mark{font-size:40px}.view{height:auto}.stage{flex:none;height:min(62vh,520px);min-height:300px}.vbar .vgrp.cams{order:3;width:100%}.lede{font-size:13px}.app,.app.wide{padding:0 6px 10px}}
-/* round 5: subtitle under the wordmark, and the team lead's speech bubble. The wordmark reflection is off now, it mirrored the subtitle into the toolbar */
+/* round 5: subtitle under the wordmark, and the Maintenance Group Lead's speech bubble. The wordmark reflection is off now, it mirrored the subtitle into the toolbar */
 .mark{-webkit-box-reflect:none}
 .mark .m3{display:block;font:700 11.5px/1.25 "Nunito","Segoe UI",sans-serif;letter-spacing:.05em;color:#eafaff;-webkit-text-fill-color:#eafaff;margin-top:5px;padding-left:4px;max-width:200px;text-shadow:0 1px 0 #0a3a6a}
 @media (min-width:1101px) and (max-height:820px){.mark .m3{font-size:10.5px;margin-top:3px}}
@@ -375,6 +375,9 @@ label.tog{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(-
 @keyframes qpop{0%{transform:scale(.55);opacity:0}100%{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.quip.pop{animation:none}}
 @media (max-width:560px){.quip{font-size:13px;max-width:78%}}
+.quip.mini{max-width:min(240px,60%);padding:6px 11px 8px;font-size:12.5px;border-radius:14px}
+.quip.mini b{font-size:10px}
+@media (max-width:560px){.quip.mini{max-width:66%;font-size:12px}}
 /* round 7: on a phone the game comes first. The about text folds under a button, and the camera buttons scroll in one row */
 .moreb{display:none}
 @media (max-width:560px){
@@ -419,6 +422,34 @@ label.tog{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(-
   root.setAttribute('data-theme', pick); root.setAttribute('data-bd', P.bd || 'kelp'); if (P.sun) root.setAttribute('data-sun', '');
   window.DOG_THEME = { key: pick, name: P.name, list: keys };
 
+  /* round 8: on top of the palette, a handful of small nudges rolled fresh on every load, each kept in a narrow range
+     so it still reads as the same glossy 2005 tank: water and sky tint, sky glow, bubbles, light rays, kelp, button
+     gloss, and the time of day in the factory. Only paint moves, nothing that takes up room on the page. ?seed=n repeats a roll. */
+  var sq = /[?&]seed=(\d+)/.exec(location.search), seed = sq ? +sq[1] : Math.floor(Math.random() * 1e9);
+  var rs = seed >>> 0, rnd = function () { rs = (rs + 0x6D2B79F5) >>> 0; var t = rs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  var rr = function (a, b) { return a + (b - a) * rnd(); }, r2 = function (x) { return Math.round(x * 100) / 100; };
+  var TOD = [
+    { name: 'Morning', key: [0xfff8f0, 1.4], off: [9, 10, 5], hemi: [0xeaf8ff, 0x8fd2d6, 0.72], fill: [0xc8e7ff, 0.52], exp: 1.18, sky: 0xd8eefa, dome: ['#2a80dc', '#6cbcf4', '#d8f0ff', '#f2fbff'] },
+    { name: 'Midday', key: [0xfff4e4, 1.45], off: [5, 12, 8], hemi: [0xe2f6ff, 0x8fcfd2, 0.66], fill: [0xbfe2ff, 0.5], exp: 1.15, sky: 0xcfe9f8, dome: ['#1f74d6', '#56aef2', '#bfe6ff', '#e6f8ff'] },
+    { name: 'Afternoon', key: [0xffeacc, 1.45], off: [-4, 11, 9], hemi: [0xeef3f0, 0x92cfc8, 0.62], fill: [0xbfe0ff, 0.5], exp: 1.12, sky: 0xd6e8f0, dome: ['#1c6ccc', '#50a6ee', '#cde8fa', '#f2f6ec'] },
+    { name: 'Golden hour', key: [0xffd09a, 1.5], off: [-8, 7, 6], hemi: [0xffeedb, 0x9cc4c0, 0.58], fill: [0xa4cdff, 0.6], exp: 1.06, sky: 0xe6e4e2, dome: ['#2468c8', '#6aa8e8', '#f4d8bc', '#ffe8c8'] }
+  ];
+  var V = {
+    seed: seed,
+    tint: { blue: r2(rr(-7, 7)), green: r2(rr(-8, 8)), sat: r2(rr(0.94, 1.08)), lift: r2(rr(-0.02, 0.02)) },
+    glow: { x: Math.round(rr(28, 72)), a: r2(rr(0.1, 0.22)) },
+    bubbles: { n: Math.round(rr(10, 22)), size: r2(rr(0.8, 1.3)), speed: r2(rr(0.85, 1.2)) },
+    rays: { angle: Math.round(rr(90, 110)), a: r2(rr(0.6, 1.1)), sway: Math.round(rr(12, 22)) },
+    kelp: { l: r2(rr(-7, 1)), r: r2(rr(-7, 1)), hl: Math.round(rr(36, 54)), hr: Math.round(rr(36, 54)), a: r2(rr(0.62, 0.82)) },
+    gloss: r2(rr(0.8, 1.18)),
+    tod: Math.floor(rnd() * TOD.length)
+  };
+  window.DOG_THEME.vary = V; window.DOG_THEME.seed = seed; window.DOG_THEME.tod = TOD[V.tod];
+  // the tint rides on the palette's own move, so every palette (the plain tank too) gets it
+  P = Object.assign({}, P);
+  P.b = [(P.b ? P.b[0] : 0) + V.tint.blue, (P.b ? P.b[1] : 1) * V.tint.sat, (P.b ? P.b[2] : 0) + V.tint.lift];
+  P.g = [(P.g ? P.g[0] : 0) + V.tint.green, (P.g ? P.g[1] : 1) * V.tint.sat, (P.g ? P.g[2] : 0) + V.tint.lift];
+
   function hsl(r, g, b) {
     r /= 255; g /= 255; b /= 255;
     var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
@@ -452,7 +483,14 @@ label.tog{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(-
   var HEX = /#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b/g;
   window.DOG_THEME.remap = remap;
   var st = document.currentScript && document.currentScript.previousElementSibling;
-  if (P.b && st && st.tagName === 'STYLE') st.textContent = st.textContent.replace(HEX, remap) + (P.bg ? '\n.aqua{background:' + P.bg + '}' : '') + (P.css ? '\n' + P.css : '');
+  function gloss(css) {
+    return css.replace(/linear-gradient\(180deg,#ffffff[0-9a-f]{2} [^)]*\)/g, function (g) {
+      return g.replace(/#ffffff([0-9a-f]{2})/g, function (m, a) { var v = Math.min(0xd8, Math.round(parseInt(a, 16) * V.gloss)); return '#ffffff' + two(Math.max(v, parseInt(a, 16) ? 1 : 0)); });
+    });
+  }
+  if (st && st.tagName === 'STYLE') st.textContent = gloss(st.textContent.replace(HEX, remap) + (P.bg ? '\n.aqua{background:' + P.bg + '}' : '') + (P.css ? '\n' + P.css : '')) +
+    '\n:root{--ray-a:' + V.rays.angle + 'deg;--ray-o:' + V.rays.a + ';--ray-t:' + V.rays.sway + 's;--kelp-l:' + V.kelp.l + 'vw;--kelp-r:' + V.kelp.r + 'vw;--kelp-hl:' + V.kelp.hl + 'vh;--kelp-hr:' + V.kelp.hr + 'vh;--kelp-o:' + V.kelp.a + '}' +
+    '\n.aqua .skyg{position:absolute;left:' + (V.glow.x - 40) + '%;width:80%;top:-30%;height:70%;border-radius:50%;background:radial-gradient(closest-side,rgba(214,248,255,' + V.glow.a + '),transparent)}';
 
   // backdrops: rolling hills, hanging vines with an LED strip, or a sun with a lens flare
   function hills() {
@@ -487,7 +525,16 @@ label.tog{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(-
     if (P.bd === 'hills') aq.insertAdjacentHTML('beforeend', hills());
     if (P.bd === 'vines') aq.insertAdjacentHTML('beforeend', vines());
     if (P.sun) aq.insertAdjacentHTML('beforeend', sun());
-    if (P.b) aq.querySelectorAll('.kelp path').forEach(function (e) { e.setAttribute('fill', remap(e.getAttribute('fill'))); });
+    aq.querySelectorAll('.kelp path').forEach(function (e) { e.setAttribute('fill', remap(e.getAttribute('fill'))); });
+    // bubbles: how many, how big and how fast all come from this load's roll
+    aq.querySelectorAll('.bub').forEach(function (e) { e.remove(); });
+    var SZ = [8, 10, 10, 12, 14, 18, 18, 28], h = '';
+    for (var i = 0; i < V.bubbles.n; i++) {
+      var d = Math.round(SZ[Math.floor(rnd() * SZ.length)] * V.bubbles.size), dur = Math.round(rr(16, 31) / V.bubbles.speed);
+      h += '<i class="bub" style="left:' + Math.round(rr(2, 96)) + '%;width:' + d + 'px;height:' + d + 'px;animation-duration:' + dur + 's;animation-delay:-' + Math.round(rr(0, dur)) + 's;--dx:' + Math.round(rr(-40, 40)) + 'px"></i>';
+    }
+    aq.insertAdjacentHTML('afterbegin', '<i class="skyg"></i>');
+    aq.querySelector('.rays').insertAdjacentHTML('afterend', h);
   }
   window.DOG_THEME.build = build;
   document.addEventListener('DOMContentLoaded', build);
@@ -519,7 +566,7 @@ label.tog{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(-
         <button data-cam="zb">Zone B</button>
         <button data-cam="st50">Test pad</button>
         <button data-cam="tech">Follow Nic</button>
-        <button data-cam="lead" title="Face to face with the maintenance team lead. He has jokes.">Watch out for team lead</button>
+        <button data-cam="lead" title="Face to face with the Maintenance Group Lead. He has jokes.">Watch out for Maintenance Group Lead</button>
       </div>
       <div class="vgrp end">
         <button id="musicBtn" aria-pressed="false">&#9835; Music</button>
@@ -587,12 +634,12 @@ label.tog{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(-
 <script src="js/kin.js?v=b9f7654d"></script>
 <script src="js/io.js?v=85c4ec6b"></script>
 <script src="js/program.js?v=4f18311f"></script>
-<script src="js/line.js?v=4c5aae59"></script>
-<script src="js/faults.js?v=3ec5a9fa"></script>
-<script src="js/desc.js?v=50f252dc"></script>
-<script src="js/kit3d.js?v=d5ba3f49"></script>
-<script src="js/scene.js?v=12ab55a8"></script>
-<script src="js/music.js?v=4d253bcd"></script>
-<script src="js/ui.js?v=5f991e88"></script>
+<script src="js/line.js?v=cd506db3"></script>
+<script src="js/faults.js?v=7a56be18"></script>
+<script src="js/desc.js?v=02f65436"></script>
+<script src="js/kit3d.js?v=0dd6e1c1"></script>
+<script src="js/scene.js?v=dee9dc1d"></script>
+<script src="js/music.js?v=65774848"></script>
+<script src="js/ui.js?v=cc69e276"></script>
 </body>
 </html>

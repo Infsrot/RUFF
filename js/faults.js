@@ -376,6 +376,15 @@
     const c = game.causes.find(x => !x.fixedAt && x.alarmAt && !TYPES[x.type].fixed(w, x));
     if (c) {
       const f = fixFor(w, plc, c); if (!f) return null;
+      // round 8: the part with the problem is not at its spot yet (two faults at once can leave it parked up the line).
+      // Locking out would only freeze it where it is, so get the line moving and let it come around first.
+      if (!f.act && !f.dog) {
+        for (const z of ['A', 'B']) { const s = restoreStep(w, plc, z); if (s) return s; }
+        if (plc.v.HMI_DogHold) return { hmi: 'hold' };
+        if (plc.v.Any_Alarm) return { hmi: 'reset' };
+        if (!plc.v.Line_Auto) return { hmi: 'start' };
+        return { wait: 'part' };
+      }
       if (f.zone) { const s = lockoutStep(w, plc, f.zone); if (s) return s; }
       if (f.dog) {
         if (!plc.v.HMI_DogHold) return t.spot === 'ST1' ? { act: 'holddog' } : { spot: 'ST1' };
@@ -468,7 +477,7 @@
       // causes fixed?
       this.causes.forEach(c => { if (!c.fixedAt && TYPES[c.type].fixed(w, c)) c.fixedAt = w.t; });
       // solve time: from the alarm (or the fault, if it never alarmed) to the line back in auto with no alarms.
-      // Under 30, 60 or 90 s earns a bonus and a thumbs up from the team lead. Slower than that is a thumbs down.
+      // Under 30, 60 or 90 s earns a bonus and a thumbs up from the Maintenance Group Lead. Slower than that is a thumbs down.
       if (plc.v.Line_Auto && !plc.v.Any_Alarm && !this.over) this.causes.forEach(c => {
         if (!c.fixedAt || c.solve != null) return;
         c.solve = w.t - (c.alarmAt != null ? c.alarmAt : c.at);
