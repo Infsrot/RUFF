@@ -90,6 +90,7 @@
     tab = t;
     document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
     document.querySelectorAll('.pane').forEach(p => { p.hidden = p.id !== 'p-' + t; });
+    tabsInView();
     build[t] && build[t]();
     refresh();
   }
@@ -151,6 +152,8 @@
     $('hReset').onclick = () => Line.press(w, plc, 'HMI_Reset');
     $('hHold').onclick = () => { plc.v.HMI_DogHold = plc.v.HMI_DogHold ? 0 : 1; };
   };
+  // alarm message with its area in front, unless the message already starts with it (no "ST1 ST1 start pressed...")
+  const almText = a => { const t = nm(a.text) || ''; return t.indexOf(a.station + ' ') === 0 || t === a.station ? t : a.station + ' ' + t; };
   const ROB_ST = { idle: 'Home', run: 'Busy', ret: 'Going home', done: 'Done', fault: 'FAULT' };
   const DOG_ST = { arm: 'Loading', do: 'Busy', idle: 'Charging', press: 'Pressing start', stow: 'Stowing arm', wait: 'Waiting', wake: 'Waking up', walk: 'Walking', held: 'Held' };
   live.hmi = () => {
@@ -158,7 +161,7 @@
     $('hHold').setAttribute('aria-pressed', !!plc.v.HMI_DogHold);
     $('hHold').textContent = plc.v.HMI_DogHold ? 'RELEASE DOG' : 'HOLD DOG';
     const fo = game.firstOut;
-    $('hBanner').innerHTML = fo ? `<div class="banner"><b>${esc(fo.station)}</b> ${esc(nm(fo.text))}${fo.step != null ? ' <span class="muted">(step ' + fo.step + ')</span>' : ''}${fo.robot ? '<br><span class="small">' + esc(nm(fo.robot)) + '</span>' : ''}</div>` : '';
+    $('hBanner').innerHTML = fo ? `<div class="banner"><b>${esc(fo.station)}</b> ${esc(almText(fo).slice(fo.station.length + 1) || almText(fo))}${fo.step != null ? ' <span class="muted">(step ' + fo.step + ')</span>' : ''}${fo.robot ? '<br><span class="small">' + esc(nm(fo.robot)) + '</span>' : ''}</div>` : '';
     $('hSt').innerHTML = DOG.Diag.stations(plc).map(st => {
       const step = plc.get(st.tag), flt = stationAlarm(st.pre), run = plc.get(st.pre + '_Run');
       const cls = flt ? 'flt' : !plc.v.Line_Auto ? 'off' : step ? 'run' : 'wait';
@@ -182,7 +185,7 @@
     const act = Object.values(game.active).sort((a, b) => a.t - b.t);
     $('aAct').innerHTML = act.length ? `<table><tr><th>Time</th><th>Area</th><th>Message</th><th>Step</th><th></th></tr>${act.map(a => `<tr class="act${a.ack ? ' ack' : ''}${game.firstOut === a ? ' first' : ''}"><td>${fmtT(a.t)}</td><td>${esc(a.station)}</td><td>${esc(nm(a.text))}${a.robot ? '<br><span class="small">' + esc(nm(a.robot)) + '</span>' : ''}</td><td>${a.step == null ? '' : a.step}</td><td><button class="btn small" data-seq="${esc(a.station)}">Sequence</button></td></tr>`).join('')}</table>` : '<p class="muted">No active alarms.</p>';
     const h = game.alarmLog.slice(-40).reverse();
-    $('aHist').innerHTML = h.length ? `<table><tr><th>On</th><th>Off</th><th>Message</th></tr>${h.map(a => `<tr><td>${fmtT(a.t)}</td><td>${a.cleared ? fmtT(a.cleared) : '<span class="red">active</span>'}</td><td>${esc(a.station)} ${esc(nm(a.text))}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing yet.</p>';
+    $('aHist').innerHTML = h.length ? `<table><tr><th>On</th><th>Off</th><th>Message</th></tr>${h.map(a => `<tr><td>${fmtT(a.t)}</td><td>${a.cleared ? fmtT(a.cleared) : '<span class="red">active</span>'}</td><td>${esc(almText(a))}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing yet.</p>';
     $('aAct').querySelectorAll('[data-seq]').forEach(b => { b.onclick = () => showTab('seq'); });
   };
 
@@ -434,6 +437,9 @@
     if (IO.byDev[q.toUpperCase()]) return IO.byDev[q.toUpperCase()].tag;
     if (IO.byAddr[q]) return IO.byAddr[q].tag;
     if (plc.prog.tags[q.split('.')[0]]) return q.split('.')[0];
+    // round 9: the plain names on screen work too, so "Conveyor eye" finds PE-351
+    const N = DOG.NAMES || {}, dv = Object.keys(N).find(k => String(N[k]).toLowerCase() === q.toLowerCase());
+    if (dv && IO.byDev[dv]) return IO.byDev[dv].tag;
     return null;
   }
   function find(q) {
@@ -525,7 +531,7 @@
   function strip() {
     const v = plc.v, act = Object.values(game.active).sort((a, b) => b.t - a.t)[0];
     $('xAlm').classList.toggle('on', !!act);
-    const at = act ? nm(`${act.station} ${act.text}`) : v.Line_Auto ? 'No alarms. Line running.' : 'No alarms. Line stopped, hit START.';
+    const at = act ? almText(act) : v.Line_Auto ? 'No alarms. Line running.' : 'No alarms. Line stopped, hit START.';
     if ($('xAlm').textContent !== at) $('xAlm').textContent = at;
     $('xHold').setAttribute('aria-pressed', !!v.HMI_DogHold); $('xHold').textContent = v.HMI_DogHold ? 'RELEASE DOG' : 'HOLD DOG';
     const t = w.tech, wh = t.act ? t.act.label + ' ' + Math.ceil(t.busy) + 's' : t.path.length ? 'walking to ' + spotName(t.dest) : 'at ' + spotName(t.spot);
@@ -675,6 +681,88 @@
   }
   $('piX').onclick = () => { $('pinfo').hidden = true; };
 
+  // ---------- round 9: tabs on one line, More views, How to play ----------
+  // the tab row never wraps. If it's wider than the panel it scrolls sideways, with a soft fade on the side that has more
+  function tabFade() {
+    const T = document.querySelector('.tabs'); if (!T) return;
+    T.classList.toggle('fl', T.scrollLeft > 2);
+    T.classList.toggle('fr', T.scrollLeft + T.clientWidth < T.scrollWidth - 2);
+  }
+  function tabsInView() {
+    const T = document.querySelector('.tabs'), b = T && T.querySelector('[aria-selected=true]');
+    if (b && T.scrollWidth > T.clientWidth + 2) {
+      const l = b.offsetLeft - T.offsetLeft, r = l + b.offsetWidth;
+      if (l < T.scrollLeft + 20) T.scrollLeft = Math.max(0, l - 30); else if (r > T.scrollLeft + T.clientWidth - 20) T.scrollLeft = r - T.clientWidth + 30;
+    }
+    tabFade();
+  }
+  (() => {
+    const T = document.querySelector('.tabs');
+    T.addEventListener('scroll', tabFade, { passive: true });
+    // a mouse wheel scrolls the row sideways when there's more to see
+    T.addEventListener('wheel', e => { if (T.scrollWidth > T.clientWidth + 2 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { T.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+    addEventListener('resize', tabFade);
+    setTimeout(tabFade, 300);
+  })();
+
+  // More views: opens on a tap or click, big rows, closes when you pick one, press Esc or tap anywhere else
+  const MV = { btn: $('moreBtn'), menu: $('moreMenu') };
+  function moreOpen(v) {
+    if (!MV.btn) return;
+    if (v === undefined) v = MV.menu.hidden;
+    MV.menu.hidden = !v; MV.btn.setAttribute('aria-expanded', v);
+    if (!v) return;
+    const r = MV.btn.getBoundingClientRect(), W = MV.menu.offsetWidth, H = MV.menu.offsetHeight;
+    const left = Math.max(8, Math.min(innerWidth - W - 8, r.left));
+    const top = r.bottom + 6 + H < innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - H);
+    MV.menu.style.left = left + 'px'; MV.menu.style.top = top + 'px';
+    (MV.menu.querySelector('.on') || MV.menu.querySelector('button')).focus({ preventScroll: true });
+  }
+  if (MV.btn) {
+    MV.btn.onclick = () => moreOpen();
+    MV.menu.addEventListener('keydown', e => {
+      const items = [...MV.menu.querySelectorAll('button')], k = items.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); moreOpen(false); MV.btn.focus(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); items[(k + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(k - 1 + items.length) % items.length].focus(); }
+      else if (e.key === 'Tab') moreOpen(false);
+    });
+    document.addEventListener('pointerdown', e => { if (!MV.menu.hidden && !MV.menu.contains(e.target) && !MV.btn.contains(e.target)) moreOpen(false); }, true);
+    addEventListener('resize', () => moreOpen(false));
+    addEventListener('scroll', () => { if (!MV.menu.hidden) moreOpen(false); }, { passive: true });
+  }
+  // the More views button names the view it's on, so you can tell where you are
+  function camShown(name) {
+    document.querySelectorAll('[data-cam]').forEach(x => x.classList.toggle('on', x.dataset.cam === name));
+    const m = MV.menu && MV.menu.querySelector(`[data-cam="${name}"]`);
+    if (MV.btn) { MV.btn.classList.toggle('on', !!m); $('moreLab').textContent = m ? m.dataset.short : 'More views'; }
+  }
+
+  // "Take me there" from the tutorial: open the place and make it glow for a few seconds (not the hint glow)
+  let spotT = 0;
+  function spot(els, scrollTo) {
+    document.querySelectorAll('.tutspot').forEach(e => e.classList.remove('tutspot'));
+    els = els.filter(Boolean);
+    els.forEach(e => e.classList.add('tutspot'));
+    clearTimeout(spotT); spotT = setTimeout(() => els.forEach(e => e.classList.remove('tutspot')), 3400);
+    const t = scrollTo || els[0];
+    if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  const tabBtn = t => document.querySelector(`[data-tab="${t}"]`);
+  function tutGo(to) {
+    if (to === 'shift') { showTab('shift'); spot([tabBtn('shift'), document.querySelector('#p-shift .diffs')], document.querySelector('.panel')); }
+    else if (to === 'sound') spot([$('musicBtn'), $('musicVol'), $('musicNext')]);
+    else if (to === 'alarm') spot([$('xAlm'), $('lAr') && $('lAr').closest('.chip'), $('cLine')]);
+    else if (to === 'nic') { if ($('xMore').hidden) $('xCol').click(); spot([$('xMore')], $('strip')); }
+    else if (to.startsWith('tab:')) { const t = to.slice(4); showTab(t); spot([tabBtn(t), $('p-' + t)], document.querySelector('.panel')); }
+  }
+  let toldReopen = false;
+  if (DOG.Tut) DOG.Tut.bind({
+    go: tutGo,
+    closed() { if (!toldReopen) { toldReopen = true; setTimeout(() => toast('You can reopen the tutorial any time with How to play at the top.'), 120); } }
+  });
+  if ($('howBtn')) $('howBtn').onclick = () => DOG.Tut && DOG.Tut.open(0);
+
   // ---------- wiring ----------
   document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
   document.querySelectorAll('[data-spd]').forEach(b => { b.onclick = () => { speed = +b.dataset.spd; document.querySelectorAll('[data-spd]').forEach(x => x.classList.toggle('on', x === b)); }; });
@@ -686,9 +774,9 @@
   if (DOG.Scene) {
     const ok = DOG.Scene.init({ canvas: $('cv'), stage: $('stage'), tip: $('tip'), lbls: $('lbls'), zhint: $('zhint'), onPick: card, world: w });
     if (!ok) $('nogl').style.display = 'grid';
-    document.querySelectorAll('[data-cam]').forEach(b => { b.onclick = () => { DOG.Scene.ok && DOG.Scene.view(b.dataset.cam); }; });
+    document.querySelectorAll('[data-cam]').forEach(b => { b.onclick = () => { if (b.closest('.vmenu')) { moreOpen(false); MV.btn.focus({ preventScroll: true }); } DOG.Scene.ok && DOG.Scene.view(b.dataset.cam); }; });
     // the highlighted camera button follows the view, and clears when a drag ends the tour
-    DOG.Scene.onView = name => document.querySelectorAll('[data-cam]').forEach(x => x.classList.toggle('on', x.dataset.cam === name));
+    DOG.Scene.onView = camShown;
     if (DOG.Music) DOG.Music.bind($('musicBtn'), $('musicVol'), $('musicNext'));
     $('vibeBtn').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); DOG.Scene.ok && DOG.Scene.vibe(on); };
     $('lblBtn').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); DOG.Scene.ok && DOG.Scene.labels(on); };
@@ -696,7 +784,8 @@
     $('zOut').onclick = () => DOG.Scene.ok && DOG.Scene.zoom(1.25);
   }
   showTab('hmi');
-  guide();
+  // the tutorial opens on every visit until the player ticks "Don't show this again". The quick start balloon is for visits without it
+  if (!(DOG.Tut && DOG.Tut.auto())) guide();
   if (loadSaved()) setTimeout(() => toast('Running your saved program. PLC tab > Restore stock to go back.'), 800);
   requestAnimationFrame(frame);
   if (TEST) Object.assign(window.__dog, { showTab, importText, xref, find, card, techGo, refresh });

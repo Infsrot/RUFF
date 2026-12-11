@@ -5,6 +5,7 @@
   const DOG = root.DOG = root.DOG || {};
   const K = DOG.K3 = {};
   K.tod = (root.DOG_THEME && root.DOG_THEME.tod) || null; // round 8: this load's time of day, rolled in index.html
+  K.cloudK = (root.DOG_THEME && root.DOG_THEME.vary && root.DOG_THEME.vary.clouds) || 1; // round 9: cloud cover, rolled there too
   const PI = Math.PI, TAU = PI * 2;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -154,7 +155,7 @@
     K.dustT = tex(64, 64, (x, w, h) => { x.fillStyle = 'rgba(150,145,135,.85)'; x.beginPath(); x.arc(32, 32, 30, 0, TAU); x.fill(); speck(x, w, h, 900, 0.5, '90,85,80'); });
     K.arcT = tex(64, 64, x => { const rg = x.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.25, 'rgba(170,220,255,.9)'); rg.addColorStop(1, 'rgba(80,140,255,0)'); x.fillStyle = rg; x.fillRect(0, 0, 64, 64); });
     // sky for the windows and the dome: deep blue up top, pale at the horizon, soft cumulus
-    const clouds = (x, w, h, y0, y1, n, R) => { for (let i = 0; i < n; i++) { const cx = Math.random() * w, cy = y0 + Math.random() * (y1 - y0), r = R * (0.6 + Math.random() * 0.8);
+    const clouds = (x, w, h, y0, y1, n, R) => { n = Math.max(1, Math.round(n * K.cloudK)); for (let i = 0; i < n; i++) { const cx = Math.random() * w, cy = y0 + Math.random() * (y1 - y0), r = R * (0.6 + Math.random() * 0.8);
       for (let k = 0; k < 7; k++) { const px = cx + (k - 3) * r * 0.55 + (Math.random() - 0.5) * r * 0.3, py = cy - Math.sin(k / 6 * PI) * r * 0.45, pr = r * (0.45 + Math.random() * 0.3), g = x.createRadialGradient(px, py, 0, px, py, pr);
         g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.6, 'rgba(250,253,255,.75)'); g.addColorStop(1, 'rgba(235,245,255,0)'); x.fillStyle = g; x.fillRect(px - pr, py - pr, 2 * pr, 2 * pr); } } };
     K.skyT = tex(512, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2f8fe8'); g.addColorStop(0.7, '#8fd0fb'); g.addColorStop(1, '#d9f3ff'); x.fillStyle = g; x.fillRect(0, 0, w, h); clouds(x, w, h, h * 0.35, h * 0.95, 9, 26); });

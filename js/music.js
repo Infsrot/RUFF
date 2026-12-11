@@ -2,7 +2,8 @@
 // Glassy lobby songs (soft piano, glass mallets, electric piano, bells, warm pads, round bass, water drops
 // and bubbles) take turns with fast ones (square-wave leads, wobble and 808 bass, heavy drums).
 // While a fault has the line down, a dark track takes over, and the song you were on comes back once it's cleared.
-// Nothing plays until someone clicks Music (browsers block sound before a click).
+// Round 9: music starts at half volume on the first tap, click or key anywhere (browsers block sound before one).
+// The button only mutes and unmutes; the song keeps going underneath. Mute and volume are remembered.
 (function () {
   'use strict';
   const DOG = window.DOG = window.DOG || {};
@@ -395,7 +396,7 @@
   let ctx = null, out = null, master = null, verb = null, echo = null, noise = null, wn = null, pw = null, soft = null, grit = null;
   // each play gets its own bus, so turning music off stops everything it queued and a quick off/on never stacks two layers
   let ses = null; const sessions = new Set();
-  let timer = null, chk = null, on = false, vol = 0.6, blocked = false, notes = 0;
+  let timer = null, chk = null, on = false, vol = 0.5, muted = false, blocked = false, notes = 0;
   let nextBar = 0, barN = 0, seed = 7, tunes = null, cur = 0, lastSong = null, marks = [], LV = 1; // LV: the song's level, set per bar
   // fault: the alarm is up and the fault song has the floor. back: the song and bar to pick up after it. calm: when the alarm went quiet
   let fault = false, fN = 0, back = null, calm = 0;
@@ -404,12 +405,15 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (s) { vol = Math.min(1, Math.max(0, +s.vol || 0)); const k = Math.floor(+s.song || 0); cur = k >= 0 && k < N ? k : 0; return !!s.on; }
+      if (s) { if (s.vol != null) vol = Math.min(1, Math.max(0, +s.vol || 0)); muted = !!s.mute; const k = Math.floor(+s.song || 0); cur = k >= 0 && k < N ? k : 0; return !!s.on; }
     } catch (e) { /* storage off */ }
     return false;
   }
-  function store() { try { localStorage.setItem(KEY, JSON.stringify({ on, vol, song: cur })); } catch (e) { /* storage off */ } }
-  const wasOn = load();
+  function store() { try { localStorage.setItem(KEY, JSON.stringify({ on, vol, mute: muted, song: cur })); } catch (e) { /* storage off */ } }
+  load();
+  // how loud the master should be right now: muted is silent, the song still runs underneath
+  const level = () => (muted ? 0 : vol * 0.9);
+  function ramp(sec) { if (!ctx || !master || !on) return; const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(level(), t + sec); }
   cur = orderOf(0)[0]; // a random song first, every time the page loads
 
   function rng() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
@@ -1157,19 +1161,32 @@
   // ---------- public ----------
   const ui = { btn: null, vol: null, next: null, note: '', shown: '' };
   // a note (sound blocked, didn't start) stays on the button until the next try
+  // the button: a glossy speaker with sound waves, or the same speaker with a soft X when muted
+  const ICON = '<svg class="spk" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><defs>' +
+    '<linearGradient id="spkG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".46" stop-color="#c8f2ff"/><stop offset=".54" stop-color="#3fa9ea"/><stop offset="1" stop-color="#8ed9ff"/></linearGradient>' +
+    '<linearGradient id="spkM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".46" stop-color="#e4edf3"/><stop offset=".54" stop-color="#9fb4c4"/><stop offset="1" stop-color="#cdd9e2"/></linearGradient></defs>' +
+    '<path class="body" d="M2.6 9.2h4.1l5.3-4.4v14.4l-5.3-4.4H2.6z" stroke="#0b3f6e" stroke-width="1.1" stroke-linejoin="round"/>' +
+    '<path d="M4 10.1h2.6l4-3.2" fill="none" stroke="#ffffffcc" stroke-width=".9" stroke-linecap="round"/>' +
+    '<g class="w" fill="none" stroke-linecap="round"><path d="M15.1 8.7a4.6 4.6 0 0 1 0 6.6M17.9 6.1a8.3 8.3 0 0 1 0 11.8" stroke="#0b3f6e" stroke-width="3.2" stroke-opacity=".55"/>' +
+    '<path d="M15.1 8.7a4.6 4.6 0 0 1 0 6.6M17.9 6.1a8.3 8.3 0 0 1 0 11.8" stroke="#a6f4ff" stroke-width="1.7"/></g>' +
+    '<g class="x" fill="none" stroke-linecap="round"><path d="M15.4 9.4l5.2 5.2M20.6 9.4l-5.2 5.2" stroke="#0b3f6e" stroke-width="3.4" stroke-opacity=".55"/>' +
+    '<path d="M15.4 9.4l5.2 5.2M20.6 9.4l-5.2 5.2" stroke="#ffb3bd" stroke-width="1.9"/></g></svg>';
   function show(note) {
     if (note !== undefined) ui.note = note;
     note = ui.note;
     if (!ui.btn) return;
     const live = on && ctx && ctx.state === 'running', h = heard(), S = songAt(h);
     ui.shown = S.name;
-    ui.btn.setAttribute('aria-pressed', live ? 'true' : 'false');
-    ui.btn.textContent = '♫ ' + (on ? S.name : 'Music');
-    ui.btn.title = note || (live ? (h < 0 ? `Fault music: ${S.name}. Your song comes back once the alarm is cleared. Click to turn the music off.` : `Playing ${S.name}, ${pace(S)} at ${S.bpm} beats a minute. Click to turn the music off.`)
-      : on ? 'Starting the sound...' : `${N} songs on rotation, chill ones and fast ones, plus ${FAULTS.length} dark ones for when a fault has the line down. Click to play.`);
-    if (ui.vol) ui.vol.hidden = !on;
+    if (!ui.lab) { ui.btn.innerHTML = ICON + '<span class="mlab"></span>'; ui.lab = ui.btn.querySelector('.mlab'); }
+    ui.btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    ui.btn.classList.toggle('muted', muted);
+    ui.lab.textContent = live ? S.name : 'Music';
+    const song = h < 0 ? `Fault music: ${S.name}. Your song comes back once the alarm is cleared.` : `${S.name}, ${pace(S)} at ${S.bpm} beats a minute.`;
+    ui.btn.title = note || (muted ? `Muted.${live ? ' ' + song : ''} Click to unmute.` : live ? `${song} Click to mute. The song keeps going.`
+      : on ? 'Starting the sound...' : `The music starts on your first tap or click anywhere. ${N} songs on rotation, chill ones and fast ones, plus ${FAULTS.length} dark ones for when a fault has the line down.`);
+    if (ui.vol) ui.vol.hidden = false;
     if (ui.next) {
-      ui.next.hidden = !on; ui.next.disabled = fault;
+      ui.next.hidden = false; ui.next.disabled = fault;
       ui.next.title = fault ? 'The next song waits until the fault is cleared' : 'Skip to ' + SONGS[where(nextStart(on && ctx && h >= 0 ? heardBar().n : startOf(cur, barN))).i].name;
     }
   }
@@ -1200,12 +1217,11 @@
     } catch (e) { blocked = true; ctx = null; on = false; show('Sound is blocked on this page, so the music can\'t play here.'); return false; }
     on = true;
     if (fault) { if (!back) back = { i: cur, n: null }; beginFault(); } else begin(cur);
-    const t = ctx.currentTime;
-    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(vol * 0.9, t + 1.2);
+    ramp(1.2);
     tick(); clearInterval(timer); timer = setInterval(tick, 200);
     // the button only shows On once sound is really running; some phones and frames keep it held back
     ctx.onstatechange = () => show();
-    clearTimeout(chk); chk = setTimeout(() => { if (on && ctx.state !== 'running') { stop(); show('Sound didn\'t start here. The browser or this page is holding it back. Tap Music to try again.'); } }, 1500);
+    clearTimeout(chk); chk = setTimeout(() => { if (on && ctx.state !== 'running') { stop(); show('Sound didn\'t start here. The browser or this page is holding it back. Tap anywhere to try again.'); } }, 1500);
     store(); show();
     return true;
   }
@@ -1228,7 +1244,11 @@
   const Music = {
     songs: SONGS.map((S, i) => ({ name: S.name, bpm: S.bpm, secs: Math.round(SPAN[i] * 240 / S.bpm) })),
     plan,
-    toggle() { if (on) ui.note = ''; return on ? stop() : start(); },
+    // round 9: the button mutes and unmutes. The song keeps running underneath, so unmuting picks up mid-song
+    toggle() { return Music.mute(!muted); },
+    mute(v) { muted = !!v; ui.note = ''; ramp(0.25); store(); show(); return muted; },
+    // sound needs a tap, click or key first; bind() calls this on the first one anywhere on the page
+    start() { return on ? true : start(); },
     // skip to the next song; when the music is off this just picks which song plays next
     next() {
       if (fault) return songAt(heard()).name;
@@ -1239,11 +1259,12 @@
     },
     setVol(x) {
       vol = Math.min(1, Math.max(0, +x || 0));
-      if (ctx && on) { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(vol * 0.9, t + 0.15); }
-      store();
+      if (muted && vol > 0) muted = false; // moving the slider up while muted turns the sound back on
+      ramp(0.15); store(); show();
     },
     get on() { return on; },
     get vol() { return vol; },
+    get muted() { return muted; },
     get ctx() { return ctx; },
     get notes() { return notes; },
     get song() { return songAt(heard()).name; },
@@ -1274,16 +1295,20 @@
     bind(btn, slider, next) {
       ui.btn = btn; ui.vol = slider; ui.next = next || null;
       if (slider) { slider.value = Math.round(vol * 100); slider.oninput = () => Music.setVol(slider.value / 100); }
-      btn.onclick = () => Music.toggle();
+      // a press on the speaker before any sound has played means "I want to hear it", so it starts unmuted
+      let first = false;
+      btn.onclick = () => { if (first) { first = false; if (muted) Music.mute(false); return; } Music.toggle(); };
       if (next) next.onclick = () => Music.next();
       show();
-      // music was on last visit: pick it back up on the first click, tap or key anywhere (sound needs one of those)
-      if (wasOn) {
-        const EV = ['click', 'keydown', 'touchend'];
-        const go = e => { EV.forEach(k => document.removeEventListener(k, go, true)); if (!on && !btn.contains(e.target) && !(next && next.contains(e.target))) start(); };
-        EV.forEach(k => document.addEventListener(k, go, true));
-        btn.title = 'Music was on last time. It comes back on your first click.';
-      }
+      // the music starts on the first tap, click or key anywhere (browsers allow sound only after one)
+      const EV = ['click', 'keydown', 'touchend'];
+      const go = e => {
+        if (on && ctx && ctx.state === 'running') { EV.forEach(k => document.removeEventListener(k, go, true)); return; }
+        if (on || blocked) return;
+        first = btn.contains(e.target);
+        start();
+      };
+      EV.forEach(k => document.addEventListener(k, go, true));
     }
   };
   DOG.Music = Music;

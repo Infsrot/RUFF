@@ -87,7 +87,8 @@
   const NM_RE = new RegExp('(^|[^\\w.:-])(' + Object.keys(NAMES).sort((a, b) => b.length - a.length).map(k => k.replace(/[-]/g, '\\-')).join('|') + ')(?![\\w-])', 'g');
   const RB_RE = /(^|[^\w.:-])(R1|R2|G1|G2|G3|B1|B2)(?![\w:-]|\.\w)/g;
   // plain names in a line of text: "Clean PX-201" reads "Clean Weld nest sensor", "G1 fault" reads "Robot arm 3 fault"
-  DOG.nm = t => t == null ? t : String(t).replace(NM_RE, (m, a, k) => a + NAMES[k]).replace(RB_RE, (m, a, k) => a + ROBOT_NAMES[k]);
+  DOG.nm = t => t == null ? t : String(t).replace(NM_RE, (m, a, k) => a + NAMES[k]).replace(RB_RE, (m, a, k) => a + ROBOT_NAMES[k])
+    .replace(/\b([A-Z][a-z]+) \1\b/g, '$1'); // "Conveyor PE-351" would read "Conveyor Conveyor eye"
   DOG.NAMES = NAMES; DOG.ROBOT_NAMES = ROBOT_NAMES;
   const DROPS = {
     ZA: { name: 'ZA_IO', box: 'ZA_IO', desc: 'Zone A remote I/O drop (turntable, weld, transfer, conveyor)', zone: 'A' },
