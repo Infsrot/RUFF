@@ -111,15 +111,16 @@
     return D;
   }
   function stackLight(par, x, z, h, devs, key) {
-    const g = grp(par, x, 0, z); lb(g, 'Stack light', 'green running, amber flashing stopped, red alarm', 'STACK');
+    const g = grp(par, x, 0, z); lb(g, 'Stack light', 'green running, amber flashing stopped, red alarm' + (devs.length > 3 ? ', blue is a spare' : ''), 'STACK');
     mk(C(0.022, 0.022, h, 16), 0x4a5056, g, V3(0, h / 2, 0), steel);
     mk(C(0.06, 0.07, 0.02, 24), 0x2a2a2a, g, V3(0, 0.01, 0));
     mk(C(0.042, 0.042, 0.03, 24), 0x2a2a2a, g, V3(0, h + 0.015, 0));
-    [[RED, 0.27], [AMBER, 0.17], [GREEN, 0.07]].forEach(([col, dy], i) => {
+    // round 10: a fourth, blue segment on top when there's a fourth device (zone A's spare for the PLC Try it guide)
+    [[RED, 0.27], [AMBER, 0.17], [GREEN, 0.07], [0x2f7bff, 0.37]].slice(0, devs.length).forEach(([col, dy], i) => {
       const D = devGrp(devs[i], V3(x, h + dy, z)), lamp = mk(C(0.045, 0.045, 0.095, 28), col, D.g, null, { emissive: col, emissiveIntensity: 0.04, transparent: true, opacity: 0.9, roughness: 0.3 });
       D.lamp = lamp; D.col = col;
     });
-    mk(new THREE.SphereGeometry(0.045, 24, 12, 0, PI * 2, 0, PI / 2), 0x333333, g, V3(0, h + 0.32, 0));
+    mk(new THREE.SphereGeometry(0.045, 24, 12, 0, PI * 2, 0, PI / 2), 0x333333, g, V3(0, h + 0.32 + (devs.length > 3 ? 0.1 : 0), 0));
     return g;
   }
 
@@ -298,7 +299,7 @@
     x.font = 'bold 76px "Segoe UI", Hind, Arial, sans-serif'; x.fillStyle = '#d9ff9a'; x.fillText(String(w.counters.built || 0), 24, 150);
     x.font = '26px "Segoe UI", Hind, Arial, sans-serif'; x.fillStyle = '#e8fbff'; x.fillText('dogs built this shift', 24 + x.measureText('').width, 190);
     x.fillStyle = al ? '#ffb4b4' : auto ? '#d9ff9a' : '#ffe38a'; x.font = 'bold 28px "Segoe UI", Hind, Arial, sans-serif';
-    x.fillText(al ? 'Fault down, maintenance on it' : auto ? 'Line running' : 'Line stopped', 24, 234);
+    x.fillText(al ? 'Line down, maintenance is on it' : auto ? 'Line running' : 'Line stopped', 24, 234);
     MISC.wallT.needsUpdate = true;
   }
   function aquaDecor() {
@@ -327,7 +328,7 @@
     (AQ.bub || []).forEach(p => { const a = p.geometry.attributes.position, d = p.userData; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + dt * 0.25; if (y > d.y1) y = d.y0; a.setY(i, y); } a.needsUpdate = true; });
   }
 
-  // ---------- RD-01's corner: leg rack and charger ----------
+  // ---------- the robot dog's corner: leg rack and charger ----------
   function dogArea() {
     const g = grp(null, L.RACK.x, 0, L.RACK.z); lb(g, 'Leg rack', 'bins of leg tubes waiting to be welded', 'RACK');
     const F = [];
@@ -411,7 +412,7 @@
     D.beams = merged(bm, 0xff2030, D.g, { emissive: 0xff2030, emissiveIntensity: 1.0, transparent: true, opacity: 0.08, depthWrite: false }); D.beams.castShadow = false;
     exitAt(D, V3(x1 - T.x, -0.98, 0));
     // two-hand start pedestal
-    const px = L.PED.x - 0.12, pz = L.PED.z + 0.06, pg = grp(null, px, 0, pz); lb(pg, 'Two-hand start pedestal', 'PB-101 and PB-102 together, green lamp on top', 'PED');
+    const px = L.PED.x - 0.12, pz = L.PED.z + 0.06, pg = grp(null, px, 0, pz); lb(pg, 'Two-hand start pedestal', 'press both buttons together, green lamp on top', 'PED');
     mk(RB(0.22, 0.03, 0.22, 0.008), 0x2a2e31, pg, V3(0, 0.015, 0));
     mk(RB(0.1, 0.42, 0.1, 0.02), COL.yel, pg, V3(0, 0.23, 0));
     mk(RB(0.26, 0.06, 0.14, 0.015), COL.yel, pg, V3(0, 0.45, 0));
@@ -500,7 +501,7 @@
     K.fenceRun(null, -6.75, 1.0, -6.66, 1.0, { h: 2.0 }); K.fenceRun(null, -4.54, 1.0, -4.45, 1.0, { h: 2.0 });
     ZN.gA = gate('Zone A gate', -3.0, 1.0, 'GATE_A');
     const sw = devGrp('SW-A1', V3(-3.92, 1.1, 1.04)); mk(RB(0.04, 0.1, 0.05, 0.01), 0x1d1f21, sw.g); sw.out = led(sw.g, V3(0, 0.04, 0.026), 0.01, 0.008, 0.004);
-    stackLight(null, -2.92, 1.12, 2.1, ['LT-A1R', 'LT-A1A', 'LT-A1G']);
+    stackLight(null, -2.92, 1.12, 2.1, ['LT-A1R', 'LT-A1A', 'LT-A1G', 'LT-A1B']);
     loto('Zone A LOTO point', -2.65, 1.25, 'A', 'LOTO_A');
     ioBox('ZA_IO', -2.3, 0.3, PI / 2, 'ZA', 'ZA_IO');
   }
@@ -625,7 +626,7 @@
 
   // ---------- robots ----------
   const RSPEC = DOG.Kin.RSPEC;
-  const CABS = { R1: [-7.7, -3.2], R2: [-6.9, -3.2], G1: [-6.1, -3.2], G2: [1.7, -3.95], G3: [2.5, -3.95], B1: [4.75, -3.95], B2: [5.45, -3.95] };
+  const CABS = { Arm1: [-7.7, -3.2], Arm2: [-6.9, -3.2], Arm3: [-6.1, -3.2], Arm4: [1.7, -3.95], Arm5: [2.5, -3.95], Arm6: [4.75, -3.95], Arm7: [5.45, -3.95] };
   function robot(id) {
     const d = Line.ROB[id], S = RSPEC[id], bx = d.base[0], bz = d.base[1];
     const g = grp(null); lb(g, d.name, ({ torch: 'arc welding arm, welds the knee brackets', rake: 'four finger rake, moves all four legs at once', grip: 'picks a leg, turns it upright, holds it under the hip', nut: 'nutrunner, drives the hip bolts' })[d.tool], id);
@@ -643,7 +644,7 @@
     mk(C(0.13, 0.13, 0.27, 36).rotateZ(PI / 2), COL.joint, sh, null, { metalness: 0.5, roughness: 0.4 });
     mk(RB(0.16, 0.19, S.L1, 0.07), COL.rob, sh, V3(0, 0, S.L1 / 2), robM);
     mk(RB(0.162, 0.03, S.L1 * 0.5, 0.012), COL.acc, sh, V3(0, 0.08, S.L1 * 0.45), { roughness: 0.25 });
-    K.plane(sh, 0.12, 0.06, 0.0815, 0, S.L1 * 0.45, { map: K.sign(id, { bg: '#e8ebed', fg: '#1c1e20', w: 128, h: 64 }), roughness: 0.5 }).rotation.y = PI / 2;
+    K.plane(sh, 0.12, 0.06, 0.0815, 0, S.L1 * 0.45, { map: K.sign(id.replace('Arm', 'ARM '), { bg: '#e8ebed', fg: '#1c1e20', w: 128, h: 64 }), roughness: 0.5 }).rotation.y = PI / 2;
     const el = grp(sh, 0, 0, S.L1);
     mk(C(0.1, 0.1, 0.24, 32).rotateZ(PI / 2), COL.joint, el, null, { metalness: 0.5, roughness: 0.4 });
     mk(C(0.085, 0.085, 0.2, 28), COL.rob, el, V3(0, 0.0, -0.1), robM).rotation.x = PI / 2;
@@ -677,15 +678,15 @@
       R.bolt = grp(tool, 0, -S.lt - 0.005, 0);
       mk(C(0.011, 0.011, 0.012, 6), 0xc9ced2, R.bolt, null, { metalness: 0.9, roughness: 0.25 }); mk(C(0.006, 0.006, 0.05, 10), 0xb0b6ba, R.bolt, V3(0, -0.03, 0), steel);
       mk(C(0.012, 0.012, 0.05, 12), 0x6a8fb0, tool, V3(0.05, -0.08, 0), { transparent: true, opacity: 0.5, roughness: 0.1 });
-      const nx = prox(id === 'B1' ? 'PX-411' : 'PX-412', V3(0, 0, 0), null, { r: 0.008, len: 0.04 });
+      const nx = prox(id === 'Arm6' ? 'PX-411' : 'PX-412', V3(0, 0, 0), null, { r: 0.008, len: 0.04 });
       tool.add(nx.g); nx.g.position.set(-0.05, -0.19, 0); nx.g.rotation.set(0, 0, 0); nx.g.rotateY(PI / 2); nx.exit = null; R.nx = nx;
     }
     // controller cabinet outside the fence
-    const [cx, cz] = CABS[id], c = grp(null, cx, 0, cz); lb(c, id + ' robot controller', 'its own cabinet with a teach pendant. Cmd bits in, Sts bits out', 'CAB');
+    const [cx, cz] = CABS[id], c = grp(null, cx, 0, cz); lb(c, id + ' controller', 'its own cabinet with a teach pendant. Cmd bits in, Sts bits out', 'CAB');
     mk(RB(0.6, 1.0, 0.5, 0.02), 0xd9dcda, c, V3(0, 0.55, 0), { roughness: 0.55, metalness: 0.3 });
     mk(RB(0.62, 0.05, 0.52, 0.01), 0x3a4046, c, V3(0, 0.025, 0));
     mk(RB(0.5, 0.86, 0.01, 0.006), 0xcfd2d0, c, V3(0, 0.55, 0.255), { roughness: 0.6 });
-    K.plane(c, 0.2, 0.08, 0, 0.92, 0.262, { map: K.sign(id, { bg: '#1c3fa8', fg: '#ffffff', w: 128, h: 52, font: 'monospace' }) });
+    K.plane(c, 0.2, 0.08, 0, 0.92, 0.262, { map: K.sign(id.replace('Arm', 'ARM '), { bg: '#1c3fa8', fg: '#ffffff', w: 128, h: 52, font: 'monospace' }) });
     R.cab = led(c, V3(0.18, 0.92, 0.262), 0.035, 0.035, 0.01);
     mk(RB(0.16, 0.24, 0.05, 0.02), 0x2a2d30, c, V3(0.33, 0.7, 0.1)).rotation.z = 0.1;
     mk(C(0.006, 0.006, 0.4, 8), 0x161616, c, V3(0.33, 0.45, 0.1));
@@ -708,7 +709,7 @@
   // ---------- bolt feeders ----------
   function feeders() {
     ['BF1', 'BF2'].forEach((f, i) => {
-      const p = L.FEEDER[f], rid = i ? 'B2' : 'B1', g = grp(null, p.x, 0, p.z); lb(g, f + ' bowl feeder', 'vibratory bowl, blows one bolt per pulse up the tube to ' + rid, f);
+      const p = L.FEEDER[f], rid = i ? 'Arm7' : 'Arm6', g = grp(null, p.x, 0, p.z); lb(g, f + ' bowl feeder', 'vibratory bowl, blows one bolt per pulse up the tube to ' + rid, f);
       mk(RB(0.6, 0.7, 0.6, 0.03), 0x5c6973, g, V3(0, 0.35, 0), { metalness: 0.4, roughness: 0.45 });
       const bowl = grp(g, 0, 0, 0);
       mk(C(0.16, 0.2, 0.14, 32), 0x2a2e31, bowl, V3(0, 0.77, 0), { metalness: 0.4 });
@@ -900,8 +901,8 @@
     MISC.rdEyes = [-0.06, 0.06].map(x => mk(C(0.016, 0.016, 0.01, 18).rotateX(PI / 2), 0x0a0a0a, body, V3(x, 0.02, 0.418), { emissive: 0xffffff, emissiveIntensity: 0.4, roughness: 0.1 }));
     [-0.09, -0.03, 0.03, 0.09].forEach(x => mk(C(0.008, 0.008, 0.008, 12).rotateX(PI / 2), 0x223344, body, V3(x, -0.035, 0.416), { metalness: 0.7, roughness: 0.1 }));
     mk(RB(0.24, 0.05, 0.05, 0.015), B, body, V3(0, -0.04, -0.37));
-    K.plane(body, 0.2, 0.06, 0.1525, 0.03, -0.15, { map: K.sign('RD-01', { bg: '#f2b705', fg: '#1c1e20', w: 128, h: 40 }) }).rotation.y = PI / 2;
-    K.plane(body, 0.2, 0.06, -0.1525, 0.03, -0.15, { map: K.sign('RD-01', { bg: '#f2b705', fg: '#1c1e20', w: 128, h: 40 }) }).rotation.y = -PI / 2;
+    K.plane(body, 0.2, 0.06, 0.1525, 0.03, -0.15, { map: K.sign('ROBOT DOG', { bg: '#f2b705', fg: '#1c1e20', w: 192, h: 58 }) }).rotation.y = PI / 2;
+    K.plane(body, 0.2, 0.06, -0.1525, 0.03, -0.15, { map: K.sign('ROBOT DOG', { bg: '#f2b705', fg: '#1c1e20', w: 192, h: 58 }) }).rotation.y = -PI / 2;
     MISC.rdBatt = mk(RB(0.006, 0.02, 0.1, 0.002), 0x20e060, body, V3(0.155, 0.05, 0.12), { emissive: 0x20e060, emissiveIntensity: 1 });
     // tray
     mk(RB(0.25, 0.012, 0.58, 0.004), 0x30353a, body, V3(0, 0.106, -0.06), { metalness: 0.4 });
@@ -934,7 +935,7 @@
     return (MISC.rd = { g, body, legs, tu, sh, el, wr, tool, fing, yw: 0 });
   }
   const DOG_A = 0.6 * PI / 9; // stride so feet stay planted at the logic's 9 rad per meter
-  // foot: how far the foot ball reaches past the IK end, per rig (pdog 0.013, RD-01 0.027) plus 6 mm air for shin tilt
+  // foot: how far the foot ball reaches past the IK end, per rig (pdog 0.013, robot dog 0.027) plus 6 mm air for shin tilt
   const HV = new THREE.Vector3();
   // hip height comes from the body's real tilt (roll and pitch), so a leaning body never pushes a foot into the floor
   function dogLegs(R, bodyY, phase, v, hipDZ, crouch, foot, roll, pitch) {
@@ -1021,7 +1022,7 @@
     const d = w.dog, R = MISC.rd || rd01();
     R.g.position.set(d.x, 0, d.z); R.g.rotation.y = d.ry;
     const rv = Math.max(d.v, d.state === 'walk' ? 0.12 : 0);
-    // RD-01 wags while it waits on the charger
+    // the robot dog wags while it waits on the charger
     const atChg = d.state === 'wait' && Math.hypot(d.x - L.DOG_SPOTS.CHG[0], d.z - L.DOG_SPOTS.CHG[1]) < 0.2 && rv < 0.01;
     if (R.tr) { R.tr.t += SDT; if (R.tr.t >= TRK.wag || (!atChg && R.tr.t < TRK.wag * 0.86)) { if (R.tr.t >= TRK.wag) { R.tr = null; R.next = 4 + Math.random() * 4; } else R.tr.t = TRK.wag * 0.86; } }
     else if (atChg) { R.next = (R.next == null ? 0.2 : R.next) - SDT; if (R.next <= 0) R.tr = { k: 'wag', t: 0, n: 0 }; }
@@ -1067,14 +1068,14 @@
   // ---------- people and the AGV ----------
   function people() {
     // Nic: black cap with safety glasses on it, black sweatshirt, dark olive work pants, black shoes, black backpack, dark curly hair
-    MISC.tech = K.lowHuman(null, { t: 'Nic', s: 'maintenance tech, that\'s you. Pick where to go from the Nic tab', key: 'TECH', suit: 0x1d1e21, pants: 0x4b4a33, shoes: 0x141416, cap: 0x17181a, glasses: 1, curls: 0x2a1d16, backpack: 0x18191c, skin: 0xf0c9ab, hands: 1, logo: { fg: '#ffffff' } });
+    MISC.tech = K.human(null, { t: 'Nic', s: 'maintenance tech, that\'s you. Pick where to go from the Nic tab', key: 'TECH', suit: 0x1d1e21, pants: 0x4b4a33, shoes: 0x141416, cap: 0x17181a, glasses: 1, curls: 0x2a1d16, backpack: 0x18191c, skin: 0xf0c9ab, eyes: 0x4f9a48, hands: 1, logo: { fg: '#ffffff' } });
     MISC.tool = grp(MISC.tech.arms[1].el, 0, -0.33, 0.04);
     mk(RB(0.06, 0.11, 0.03, 0.01), 0xf2b705, MISC.tool); mk(RB(0.045, 0.035, 0.004, 0.003), 0x223322, MISC.tool, V3(0, 0.025, 0.016), { emissive: 0x20ff60, emissiveIntensity: 0.4 });
     techProps();
     MISC.techA = { x: 0, z: 0, ry: 0, v: 0, phase: 0, reach: 0, lx: null, lz: null };
     // round 5: the Maintenance Group Lead. Same cap as Nic with RUFF. on the front, grey long sleeve button-up,
     // baggy work pants, boots, safety glasses, short brown hair and a full beard, a radio. A bit shorter and stockier than Nic.
-    MISC.insp = K.lowHuman(null, { t: 'Maintenance Group Lead', s: 'runs the crew. Fix it fast and you get a thumbs up', key: 'LEAD', suit: 0x8d9297, pants: 0x2c3646, legR: 1.28, cargo: 1, belt: 0x2a2018,
+    MISC.insp = K.human(null, { t: 'Maintenance Group Lead', s: 'runs the crew. Fix it fast and you get a thumbs up', key: 'LEAD', suit: 0x8d9297, pants: 0x2c3646, legR: 1.28, cargo: 1, belt: 0x2a2018,
       shoes: 0x5e3d22, boots: 1, cap: 0x17181a, capText: 'RUFF.', eyeGlasses: 1, hair2: 0x5b3b22, stubble: 0x4a2f1b, hairyHands: 0x3b2616, skin: 0xf0c9ab, hands: 1, button: 1, logo: { fg: '#1f56d6' }, thumbs: 1, walkie: 1, build: { h: 0.955, w: 1.1, d: 1.16 } });
     MISC.inspA = { x: LEAD.x, z: LEAD.z, ry: LEAD.ry, v: 0, phase: 0, reach: 0 };
     MISC.leadI = { bit: null, react: null, talk: 0, n: 0 };
@@ -1214,15 +1215,15 @@
 
   // ---------- labels ----------
   function labels(w0) {
-    // priority 3 people and RD-01, 2 robots and stations, 1 the rest
+    // priority 3 people and the robot dog, 2 robots and stations, 1 the rest
     const A = (t, f, pri) => K.addLbl(O.lbls, DOG.nm(t), f, pri), W = () => curW || w0;
-    A('RD-01', () => V3(W().dog.x, 1.25, W().dog.z), 3);
+    A('Robot dog', () => V3(W().dog.x, 1.25, W().dog.z), 3);
     A('Turntable', () => V3(L.TT.x, 2.45, L.TT.z), 2);
     A('Light curtain', () => V3(L.TT.x - 1.1, 1.75, L.LC_Z));
     A('Start pedestal', () => V3(L.PED.x - 0.12, 0.85, L.PED.z), 2);
     Object.keys(Line.ROB).forEach(id => A(id, () => { const r = W().rob[id]; return V3(r.base.x, 2.15, r.base.z); }, 2));
     A('Pallet conveyor', () => V3(-1.6, 1.15, L.CV.z), 2);
-    A('PE-351', () => V3(L.PE_X, 1.05, L.CV.z + 0.42));
+    A('Conveyor eye', () => V3(L.PE_X, 1.05, L.CV.z + 0.42));
     A('Body conveyor', () => V3(L.BC.x, 1.2, -3.9), 2);
     A('Bolt feeder 1', () => V3(L.FEEDER.BF1.x, 1.35, L.FEEDER.BF1.z)); A('Bolt feeder 2', () => V3(L.FEEDER.BF2.x, 1.35, L.FEEDER.BF2.z));
     A('ST5 test pad', () => V3(L.PAD.x, 0.5, L.PAD.z + 0.5), 2);
@@ -1383,7 +1384,7 @@
   const NSP = 260, spP = new Float32Array(NSP * 3), spV = new Float32Array(NSP * 3), spL = new Float32Array(NSP);
   function arcs(w, dt) {
     let on = null;
-    ['R1', 'R2'].forEach(id => { const r = w.rob[id]; if (r.arc) { on = r; if (dt > 0) for (let n = 0; n < 4; n++) { const i = (Math.random() * NSP) | 0; spP[i * 3] = r.tcp.x; spP[i * 3 + 1] = r.tcp.y; spP[i * 3 + 2] = r.tcp.z; spV[i * 3] = (Math.random() - 0.5) * 2.2; spV[i * 3 + 1] = Math.random() * 2.2; spV[i * 3 + 2] = (Math.random() - 0.5) * 2.2; spL[i] = 0.4 + Math.random() * 0.5; } } });
+    ['Arm1', 'Arm2'].forEach(id => { const r = w.rob[id]; if (r.arc) { on = r; if (dt > 0) for (let n = 0; n < 4; n++) { const i = (Math.random() * NSP) | 0; spP[i * 3] = r.tcp.x; spP[i * 3 + 1] = r.tcp.y; spP[i * 3 + 2] = r.tcp.z; spV[i * 3] = (Math.random() - 0.5) * 2.2; spV[i * 3 + 1] = Math.random() * 2.2; spV[i * 3 + 2] = (Math.random() - 0.5) * 2.2; spL[i] = 0.4 + Math.random() * 0.5; } } });
     MISC.arcL.intensity = on ? 1.6 + Math.random() * 1.6 : 0;
     MISC.arcS.visible = !!on;
     if (on) { MISC.arcL.position.set(on.tcp.x, on.tcp.y + 0.05, on.tcp.z); MISC.arcS.position.set(on.tcp.x, on.tcp.y, on.tcp.z); const s = 0.12 + Math.random() * 0.08; MISC.arcS.scale.set(s, s, s); }
@@ -1650,7 +1651,7 @@
     mix(Ll.sh, 'x', CROSS.aLx); mix(Ll.sh, 'y', CROSS.aLy); mix(Ll.sh, 'z', CROSS.aLz); mix(Ll.el, 'x', CROSS.eLx);
     if (cw > 0.99) { H.up.rotation.x = 0.02; H.head.rotation.y = 0.12 * Math.sin(T * 0.35); H.head.rotation.x = -0.03; H.torso.scale.y = 1 + 0.014 * Math.sin(T * 1.6); }
     const showThumb = !!(P && P.thumb && k > 0.5), radio = !!(I.bit && LEAD_BITS[I.bit].radio && k > 0.4);
-    if (Rr.th) Rr.th.visible = showThumb;
+    if (Rr.th) { Rr.th.visible = showThumb; if (Rr.th.userData.rest) Rr.th.userData.rest.visible = !showThumb; }
     if (H.walkie) { H.walkie.hand.visible = radio; H.walkie.belt.visible = !radio; }
     if (!P || k <= 0) return;
     const to = (o, ax, v) => { if (v !== undefined) o.rotation[ax] += (v - o.rotation[ax]) * k; };
@@ -1824,7 +1825,7 @@
     syncPools(w);
     Object.keys(ROB).forEach(id => robPose(ROB[id], w.rob[id]));
     Object.keys(ROB).forEach(id => { const r = w.rob[id], m = ROB[id].cab; setLed(m, r.st === 'fault' ? RED : GREEN, r.st === 'fault' || r.st === 'idle' || Math.sin(T * 6) > -0.2, 2); });
-    hose('B1'); hose('B2');
+    hose('Arm6'); hose('Arm7');
     poseRD(w);
     updTech(w, sdt);
     updDevices(w, sdt);

@@ -194,7 +194,7 @@
   // and the full rung by rung list folded up underneath for when you want to dig
   build.seq = () => {
     ui.seqHTML = null;
-    $('p-seq').innerHTML = '<p class="help">Every station works through numbered steps. The track shows where each one is, and the line under it says what it needs before it can move on, read live from the program. Open the full list to see every rung and condition.</p><div id="sqList"></div>';
+    $('p-seq').innerHTML = '<p class="help">Each station runs through numbered steps. The track shows where it is, and the line under it says what it\'s waiting for, read live from the program. Open Full rung list to see every condition.</p><div id="sqList"></div>';
     $('sqList').addEventListener('toggle', e => { const c = e.target.closest('[data-st]'); if (c && e.target.tagName === 'DETAILS') { if (e.target.open) ui.seqOpen.add(c.dataset.st); else ui.seqOpen.delete(c.dataset.st); } }, true);
   };
   ui.seqOpen = new Set();
@@ -250,14 +250,15 @@
   build.plc = () => {
     $('p-plc').innerHTML = `
       <div id="plcRack"></div>
-      <div class="plcbar"><input type="search" id="pq" placeholder="Search tag, address, device or text (PX-101, ST4_Step, clamp)" aria-label="Search the PLC"><button class="btn" id="pFind">Find</button><button class="btn" id="pXref">Cross ref</button></div>
-      <div class="plcbar" style="margin-top:6px"><button class="btn" id="pCmp">Compare to stock</button><button class="btn am" id="pRestore">Restore stock</button><button class="btn" id="pUndo">Undo</button><button class="btn" id="pExp">Export .txt</button><button class="btn" id="pCopy">Copy program</button><button class="btn" id="pImp">Import .txt</button></div>
+      <div class="plcbar"><input type="search" id="pq" placeholder="Search a tag, address, part or text (Load sensor 1, ST4_Step, clamp)" aria-label="Search the PLC"><button class="btn" id="pFind">Find</button><button class="btn" id="pXref">Cross ref</button></div>
+      <div class="plcbar" style="margin-top:6px"><button class="btn" id="pCmp">Compare to stock</button><button class="btn am" id="pRestore">Restore stock</button><button class="btn" id="pUndo">Undo</button><button class="btn tryt" id="pTry" aria-controls="tryit">Try it guide</button><button class="btn" id="pExp">Export .txt</button><button class="btn" id="pCopy">Copy program</button><button class="btn" id="pImp">Import .txt</button></div>
       <div id="pStat" class="small" style="margin-top:6px"></div>
       <div class="ref" id="pRef" hidden></div>
       <div class="ptree" id="pTree"></div>
       <p class="pdesc" id="pDesc"></p>
       <div class="lad" id="lad"></div>
-      <p class="help">Click a rung to edit it as text, like <code>XIC(A)XIO(B)[OTE(C),OTL(D)];</code>. Verify checks it and Accept drops it into the running program on the next scan. A rung that fails verify won\'t run. Click any tag name to cross reference it. Instructions you can use: XIC XIO OTE OTL OTU ONS OSR OSF TON TOF RTO CTU CTD RES MOV CLR ADD SUB MUL DIV EQU NEQ LES LEQ GRT GEQ LIM JSR AFI NOP. Timers count in ms, so <code>TON(T,3000,0)</code> is a 3 second preset.</p>`;
+      <p class="help">Click a rung to edit it as text, like <code>XIC(A)XIO(B)[OTE(C),OTL(D)];</code>. Verify checks it and Accept drops it into the running program on the next scan. A rung that fails verify won\'t run. Click any tag name to cross reference it. Instructions you can use: XIC XIO OTE OTL OTU ONS OSR OSF TON TOF RTO CTU CTD RES MOV CLR ADD SUB MUL DIV EQU NEQ LES LEQ GRT GEQ LIM JSR AFI NOP. Timers count in ms, so <code>TON(T,3000,0)</code> is a 3 second preset.</p>
+      <section class="tryit" id="tryit" aria-label="Try it guide"></section>`;
     $('pq').onkeydown = e => { if (e.key === 'Enter') find($('pq').value); };
     $('pFind').onclick = () => find($('pq').value);
     $('pXref').onclick = () => xref($('pq').value.trim());
@@ -272,11 +273,92 @@
     $('pCopy').onclick = () => {
       const t = P.serialize(plc.prog);
       const fail = () => toast('Copy was blocked here. Export .txt instead.');
-      try { navigator.clipboard.writeText(t).then(() => toast('Program copied. Paste it into a .txt file to keep it, Import .txt to load it back.'), fail); } catch (e) { fail(); }
+      try { navigator.clipboard.writeText(t).then(() => toast('Program copied. Paste it into a .txt file to keep it, and use Import .txt to load it back.'), fail); } catch (e) { fail(); }
     };
     $('pImp').onclick = () => $('importFile').click();
-    drawTree(); drawLadder();
+    $('pTry').onclick = () => tryShow(true);
+    drawTree(); drawLadder(); tryDraw();
   };
+  // ---------- round 10: the PLC Try it guide ----------
+  // A small glass box at the bottom of the PLC tab that walks a player through one safe rung: the spare blue lamp on
+  // top of the zone A stack light (ZA_Stack_Blue, a spare output nothing else drives) comes on while the line is in auto.
+  // Each step lights up the part of the screen it talks about. "Hide guide" is remembered; the Try it guide button brings it back.
+  const TRY_KEY = 'dog.tryit', TRY_RUNG = 'XIC(Line_Auto)OTE(ZA_Stack_Blue);';
+  let tryI = 0, tryHidden = (() => { try { return localStorage.getItem(TRY_KEY) === 'off'; } catch (e) { return false; } })();
+  const mainIdx = () => Math.max(0, plc.prog.programs.findIndex(p => p.name === 'MainProgram'));
+  const myRung = () => { const r = plc.prog.programs[mainIdx()].routines[0]; return r ? r.rungs.findIndex(g => /OTE\(\s*ZA_Stack_Blue\s*\)/.test(g.text || '')) : -1; };
+  const flat = t => String(t || '').replace(/\s+/g, '');
+  const TRY = [
+    { t: 'Try it: your first rung', p: ['Add one rung that turns on the blue lamp on top of the zone A stack light while the line runs in auto.',
+      'That lamp is a spare. Nothing else uses it, so this can\'t hurt the line or your score.'],
+      go: ['Open MainProgram', () => { ui.prog = mainIdx(); ui.routine = 0; ui.sel = null; ui.edit = null; drawTree(); drawLadder(); }],
+      spot: () => [$('pTree') && $('pTree').querySelector(`[data-p="${mainIdx()}"]`)],
+      done: () => ui.prog === mainIdx(), ok: 'MainProgram is open. Press Next.' },
+    { t: 'Add a rung', p: ['Scroll to the bottom of MainProgram and click Add rung at the end.', 'A new rung shows up with the editor open under it.'],
+      go: ['Scroll to it', () => { const b = $('pAddEnd'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }],
+      spot: () => [ui.edit ? $('ed') : $('pAddEnd')],
+      done: () => ui.prog === mainIdx() && !!ui.edit, ok: 'The editor is open. Press Next.' },
+    { t: 'Type it in', p: ['In the Rung text box, replace NOP(); with this:'], code: TRY_RUNG,
+      p2: ['In the comment box, write something like Blue light on in auto.'],
+      spot: () => [$('edT') || $('pAddEnd')],
+      done: () => !!$('edT') && flat($('edT').value).includes('OTE(ZA_Stack_Blue)'), ok: 'Looks right. Press Next.' },
+    { t: 'Verify and accept', p: ['Click Verify. The box under the buttons should say Verified.', 'Then click Accept. Your rung runs from the next scan, and the line above the program list says 1 change from stock.'],
+      spot: () => $('edV') ? [$('edV'), $('edA')] : [$('pStat')],
+      done: () => myRung() >= 0, ok: 'Your rung is in and running. Press Next.' },
+    { t: 'See it work', p: ['The blue lamp on the zone A stack light is lit while the line is in auto, and your rung shows green on the ladder.',
+      'Press STOP and the lamp goes out. Press START and it comes back. Point 7 on slot 3 of I/O box A lights up with it on the I/O tab.'],
+      go: ['Show the stack light', () => { if (DOG.Scene.ok && !DOG.Scene.focusDev('LT-A1B')) DOG.Scene.view('za'); const v = document.querySelector('.view'); if (v) v.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }],
+      spot: () => { const n = myRung(); return [n >= 0 && ui.prog === mainIdx() ? $('lad').querySelector(`.rung[data-n="${n}"]`) : null]; },
+      done: () => !!(w.out && w.out.ZA_Stack_Blue), ok: 'The blue lamp is on.', wait: 'The lamp is off right now. Is the line in auto? Press START.' },
+    { t: 'Put it back', p: ['To take your rung out, click it and press Delete rung twice. Undo works too.', 'Restore stock puts the whole original program back any time.'],
+      spot: () => [$('pUndo'), $('pRestore')],
+      done: () => myRung() < 0, ok: 'Back to stock.' }
+  ];
+  function tryShow(v) {
+    tryHidden = !v; try { if (v) localStorage.removeItem(TRY_KEY); else localStorage.setItem(TRY_KEY, 'off'); } catch (e) { /* storage off: it just shows again next visit */ }
+    tryDraw();
+    if (v && $('tryit')) $('tryit').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function tryDraw() {
+    const box = $('tryit'); if (!box) return;
+    if ($('pTry')) $('pTry').hidden = !tryHidden;
+    box.hidden = tryHidden;
+    if (tryHidden) { tryMark(); return; }
+    const S = TRY[tryI], last = tryI === TRY.length - 1, par = a => (a || []).map(x => `<p>${esc(x)}</p>`).join('');
+    box.innerHTML = `<div class="tuth"><b>Try it guide</b><span class="cnt">Step ${tryI + 1} of ${TRY.length}</span><button type="button" class="hideg" id="tryHide">Hide guide</button></div>
+      <div class="tryb"><h3>${esc(S.t)}</h3>${par(S.p)}${S.code ? `<div class="trycode"><code id="tryCode">${esc(S.code)}</code><button type="button" class="tbtn" id="tryCopy">Copy</button></div>` : ''}${par(S.p2)}
+      ${S.go ? `<button type="button" class="tbtn go" id="tryGo">${esc(S.go[0])}</button>` : ''}<div class="tryok" id="tryOk" role="status"></div></div>
+      <div class="tryf"><button type="button" class="tbtn" id="tryBack"${tryI ? '' : ' disabled'}>Back</button>
+        <div class="tutdots" role="group" aria-label="Steps">${TRY.map((x, k) => `<button type="button" data-k="${k}" aria-label="Step ${k + 1}: ${esc(x.t)}"${k === tryI ? ' aria-current="step"' : ''}><i></i></button>`).join('')}</div>
+        <button type="button" class="tbtn nx" id="tryNext">${last ? 'Start over' : 'Next'}</button></div>`;
+    $('tryHide').onclick = () => { tryShow(false); toast('Guide hidden. The Try it guide button by Undo brings it back.'); };
+    $('tryBack').onclick = () => tryGo(tryI - 1);
+    $('tryNext').onclick = () => tryGo(last ? 0 : tryI + 1);
+    box.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => tryGo(+b.dataset.k); });
+    if (S.go) $('tryGo').onclick = () => { S.go[1](); tryMark(); };
+    if ($('tryCopy')) $('tryCopy').onclick = () => {
+      const ok = () => toast('Rung copied. Paste it into the Rung text box.'), no = () => { const r = document.createRange(); r.selectNodeContents($('tryCode')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); toast('Copy was blocked here. The rung is selected, so copy it by hand.'); };
+      try { navigator.clipboard.writeText(TRY_RUNG).then(ok, no); } catch (e) { no(); }
+    };
+    tryMark(); tryCheck();
+  }
+  function tryGo(k) { tryI = Math.max(0, Math.min(TRY.length - 1, k)); tryDraw(); const h = $('tryit') && $('tryit').querySelector('h3'); if (h) h.scrollIntoView({ block: 'nearest' }); }
+  // light up what the current step talks about, and only that. Called again whenever the ladder redraws
+  function tryMark() {
+    document.querySelectorAll('.tryspot').forEach(e => e.classList.remove('tryspot'));
+    if (tryHidden || tab !== 'plc' || !$('tryit')) return;
+    (TRY[tryI].spot() || []).filter(Boolean).forEach(e => e.classList.add('tryspot'));
+  }
+  let tryOkKey = '';
+  function tryCheck() {
+    const el = $('tryOk'); if (!el || tryHidden) return;
+    const S = TRY[tryI], d = !!S.done(), k = tryI + ':' + d;
+    if (k === tryOkKey && el.textContent) return; tryOkKey = k;
+    el.className = 'tryok' + (d ? '' : ' wait');
+    el.textContent = d ? '✓ ' + S.ok : (S.wait || '');
+    if (tryI === 1 || tryI === 2 || tryI === 3) tryMark();
+  }
+
   function importText(text) {
     let prog;
     try { prog = P.parseProgram(text); } catch (e) { toast('Import refused: ' + e.message + '. Kept the program you had.'); return false; }
@@ -335,7 +417,7 @@
     });
     $('pAddEnd').onclick = () => insertRung(r.rungs.length);
     if (ui.edit) wireEditor();
-    paintLadder();
+    paintLadder(); tryMark();
   }
   function paintLadder() {
     const lad = $('lad'); if (!lad) return;
@@ -353,7 +435,7 @@
     const r = plc.prog.programs[ui.prog] && plc.prog.programs[ui.prog].routines[ui.routine];
     if (r) lad.querySelectorAll('.rn').forEach(el => { const g = r.rungs[+el.dataset.rn]; el.classList.toggle('on', !!(g && g.out)); });
   }
-  live.plc = () => { if ($('lad')) paintLadder(); rackLive(); };
+  live.plc = () => { if ($('lad')) paintLadder(); rackLive(); tryCheck(); };
   // small drawing of the main panel: 24V supply, controller, and the two remote drops it talks to
   function rackSVG() {
     const led = (id, x, y, lbl) => `<circle data-led="${id}" class="rl-led" cx="${x}" cy="${y}" r="3.2"/><text x="${x + 6}" y="${y + 3}" class="rl-t">${lbl}</text>`;
@@ -407,7 +489,7 @@
         m.innerHTML = v.errors.map(esc).join('<br>') + (v.unknown.length ? '<div class="row" style="margin-top:4px">' + v.unknown.map(u => `<button class="btn small" data-mk="${esc(u.name)}:${u.want}">Create ${esc(u.name)} as ${u.want}</button>`).join('') + '</div>' : '');
         m.querySelectorAll('[data-mk]').forEach(b => { b.onclick = () => { const [nm, ty] = b.dataset.mk.split(':'); snapshot(); plc.createTag(nm, ty, 'Added in the editor'); save(); verify(true); }; });
       }
-      if (!show && !v.ok) toast('Fix the rung first. It did not verify.');
+      if (!show && !v.ok) toast('That rung didn\'t verify. Fix it first.');
       return v;
     }
     $('edT').focus();
@@ -470,7 +552,7 @@
 
   // ---------- I/O ----------
   build.io = () => {
-    $('p-io').innerHTML = '<div id="ioArt"></div><p class="help">These are the two remote I/O drops. Amber LEDs are inputs the card sees on, green are outputs the PLC is turning on. They don\'t show the LED on the sensor itself. For that, send Nic out to look. Tap a card to jump to its points, tap a point to see its wiring.</p><div id="ioD"></div><div class="mods" id="ioM"></div>';
+    $('p-io').innerHTML = '<div id="ioArt"></div><p class="help">These are the two remote I/O drops. A lit amber LED is an input the card sees on, and a lit green one is an output the PLC is turning on. The sensor\'s own LED isn\'t shown here, so send Nic out to look at it. Tap a card to jump to its points, and tap a point to see its wiring.</p><div id="ioD"></div><div class="mods" id="ioM"></div>';
     $('ioArt').innerHTML = ['ZA', 'ZB'].map(dropSVG).join('');
     $('ioArt').querySelectorAll('[data-mod]').forEach(g => { g.onclick = () => { const i = +g.dataset.mod, m = document.querySelectorAll('#ioM .mod')[i]; document.querySelectorAll('#ioM .mod.sel').forEach(x => x.classList.remove('sel')); if (m) { m.classList.add('sel'); m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }; });
     $('ioM').innerHTML = IO.modules.map(m => `<div class="mod"><h5>${esc(m.name)}</h5><div class="small muted">${esc(m.type)}${m.fuse ? ', fuse ' + m.fuse : ''}</div>${m.pts.map((p, i) => p ? `<div class="pt${p.dir === 'O' ? ' out' : ''}" data-a="${esc(p.addr)}"><span class="n">${String(i).padStart(2, '0')}</span><span class="led" id="io_${p.tag}"></span><span>${esc(p.tag)} <span class="muted">${esc(p.dev)}</span></span></div>` : `<div class="pt"><span class="n">${String(i).padStart(2, '0')}</span><span class="led"></span><span class="muted">spare</span></div>`).join('')}</div>`).join('');
@@ -576,11 +658,11 @@
       ui.actKey = key;
       const groups = {};
       acts.forEach(a => { (groups[a.group] = groups[a.group] || []).push(a); });
-      $('tActs').innerHTML = acts.length ? Object.keys(groups).map(g => `<div class="agrp"><span>${esc(g)}</span><div class="acts">${groups[g].map(a => `<button class="btn" data-act="${esc(a.id)}" ${a.ok ? '' : 'disabled'} title="${esc(nm(a.why))}">${esc(nm(a.label))}</button>`).join('')}</div></div>`).join('') : `<p class="muted small">${t.spot ? 'Nothing to work on right here. Walk somewhere.' : 'Walking...'}</p>`;
+      $('tActs').innerHTML = acts.length ? Object.keys(groups).map(g => `<div class="agrp"><span>${esc(nm(g))}</span><div class="acts">${groups[g].map(a => `<button class="btn" data-act="${esc(a.id)}" ${a.ok ? '' : 'disabled'} title="${esc(nm(a.why))}">${esc(nm(a.label))}</button>`).join('')}</div></div>`).join('') : `<p class="muted small">${t.spot ? 'Nothing to work on here. Send Nic somewhere.' : 'Walking...'}</p>`;
       $('tActs').querySelectorAll('[data-act]').forEach(b => { b.onclick = () => { const r = DOG.Tech.do(w, plc, b.dataset.act); if (!r.ok) toast(r.msg); }; });
     }
     const Z = w.zones, row = (z) => { const q = Z[z]; return `<div class="small wh" style="margin-top:4px">Zone ${z}</div><div class="loto"><span class="${q.disc ? '' : 'y'}">Disconnect ${q.disc ? 'ON' : 'OFF'}</span><span class="${q.lock ? 'y' : ''}">Lock ${q.lock ? 'ON' : 'off'}</span><span class="${q.tag ? 'y' : ''}">Tag ${q.tag ? 'ON' : 'off'}</span><span class="${q.airP < 5 ? 'y' : ''}">Air ${Math.round(q.airP)} psi</span><span class="${q.tried ? 'y' : ''}">Try start ${q.tried ? 'done' : '-'}</span><span class="${q.gate ? '' : 'y'}">Gate ${q.gate ? 'shut' : 'OPEN'}</span></div>`; };
-    $('tLoto').innerHTML = row('A') + row('B') + '<p class="help">In: stop the line, disconnect off, lock, tag, dump the air, try start, open the gate. Out: shut the gate, tag off, lock off, air on, disconnect on, then RESET and START.</p>';
+    $('tLoto').innerHTML = row('A') + row('B') + '<p class="help">Going in: stop the line, disconnect off, lock, tag, dump the air, try start, open the gate. Coming out: shut the gate, tag off, lock off, air on, disconnect on, then RESET and START.</p>';
     const notes = (w.notes || []).slice(-60).reverse();
     const nk = notes.length + ':' + (notes[0] ? notes[0].t : 0);
     if (nk !== ui.noteKey) { ui.noteKey = nk; $('tNotes').innerHTML = notes.length ? notes.map(n => `<div><i>${fmtT(n.t)}</i>${esc(nm(n.text))}</div>`).join('') : '<div class="muted">What you see and measure shows up here.</div>'; }
@@ -621,7 +703,7 @@
   // ---------- Shift difficulty ----------
   const DIFFS = [
     ['easy', 'Easy', 'The easy ones: misloaded legs and dirty sensors. One every 1.5 to 3 minutes.'],
-    ['hard', 'Hard', 'More kinds, loose wiring and bumpy rides included, never the same one twice in a row. One every 1 to 2 minutes.'],
+    ['hard', 'Hard', 'More kinds of faults, like loose wires and rough rides, and never the same one twice in a row. One every 1 to 2 minutes.'],
     ['legendary', 'Legendary', 'Every kind of fault, and two can be down at once. One every 40 to 80 seconds.']
   ];
   const diffName = k => (DIFFS.find(d => d[0] === k) || [k, k])[1];
@@ -629,7 +711,7 @@
     const ft = Object.keys(DOG.Faults.TYPES), MIN = DOG.Faults.SHIFT_MIN;
     $('p-shift').innerHTML = `
       <div class="card" style="margin-top:0"><h4>Shift difficulty</h4>
-        <p class="small" style="margin:0 0 8px">Pick one to start a ${MIN} minute shift. Faults show up at random, and it's on you to find them and get the line back up.</p>
+        <p class="small" style="margin:0 0 8px">Pick one to start a shift. It runs ${MIN} minutes on the sim clock, and things break at random. Getting the line back up is on you.</p>
         <div class="diffs">${DIFFS.map(([k, n, d]) => `<button class="diff" data-diff="${k}"><b>${n}</b><span>${esc(d)}</span></button>`).join('')}</div>
         <div class="row" style="margin-top:10px"><label class="f">Shift code<input class="in" type="text" id="sCode" value="${Math.floor(Math.random() * 90000) + 10000}" size="8"></label>
         <label class="f">Program<select id="sProg"><option value="stock">Stock</option><option value="mine">Mine (saved edits)</option></select></label></div>
@@ -648,7 +730,7 @@
       toast(msg);
       showTab('hmi');
     };
-    document.querySelectorAll('[data-diff]').forEach(b => { b.onclick = () => go({ mode: 'shift', diff: b.dataset.diff }, `${diffName(b.dataset.diff)} shift started. ${MIN} minutes on the clock. Faults will start showing up.`); });
+    document.querySelectorAll('[data-diff]').forEach(b => { b.onclick = () => go({ mode: 'shift', diff: b.dataset.diff }, `${diffName(b.dataset.diff)} shift started. ${MIN} minutes on the sim clock.`); });
     $('sFree').onclick = () => go({ mode: 'free' }, 'Free run. Nothing breaks unless you break it.');
     $('glowT').onchange = e => { glowOn = e.target.checked; try { localStorage.setItem('dog.glow', glowOn ? '1' : '0'); } catch (x) { /* storage off */ } ui.stripKey = ''; strip(); glow(); };
     $('sPractice').onclick = () => go({ mode: 'practice', fault: $('sFault').value }, 'Practice fault is in. Watch for the alarm.');
@@ -660,7 +742,7 @@
     const s = game.score();
     $('sScore').innerHTML = `<table class="score">${s.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td></td><td>${s.total}</td></tr></table>`;
     const rep = game.report();
-    $('sRep').innerHTML = game.over || game.mode === 'practice' ? (rep.length ? `<table><tr><th>Fault</th><th>Where</th><th>Fix time</th><th>Back up</th><th>Bonus</th></tr>${rep.map(r => `<tr><td>${r.fixedAt || game.over ? esc(r.name) : '???'}</td><td>${r.fixedAt || game.over ? esc(nm(r.dev || '')) : ''}</td><td>${r.fixTime != null ? fmtT(r.fixTime) : '<span class="red">not fixed</span>'}</td><td>${r.solve != null ? fmtT(r.solve) : ''}</td><td>${r.solve != null ? (r.bonus ? '+' + r.bonus : '0') : ''}</td></tr>`).join('')}</table>` : '<p class="muted">No faults.</p>') : '<p class="muted">Once the shift is over this lists what broke and how long each fix took. No peeking.</p>';
+    $('sRep').innerHTML = game.over || game.mode === 'practice' ? (rep.length ? `<table><tr><th>Fault</th><th>Where</th><th>Fix time</th><th>Back up</th><th>Bonus</th></tr>${rep.map(r => `<tr><td>${r.fixedAt || game.over ? esc(r.name) : '???'}</td><td>${r.fixedAt || game.over ? esc(nm(r.dev || '')) : ''}</td><td>${r.fixTime != null ? fmtT(r.fixTime) : '<span class="red">not fixed</span>'}</td><td>${r.solve != null ? fmtT(r.solve) : ''}</td><td>${r.solve != null ? (r.bonus ? '+' + r.bonus : '0') : ''}</td></tr>`).join('')}</table>` : '<p class="muted">No faults.</p>') : '<p class="muted">Once the shift is over, this lists what broke and how long each fix took. No peeking.</p>';
   };
 
   // ---------- 3D part cards ----------
@@ -786,7 +868,7 @@
   showTab('hmi');
   // the tutorial opens on every visit until the player ticks "Don't show this again". The quick start balloon is for visits without it
   if (!(DOG.Tut && DOG.Tut.auto())) guide();
-  if (loadSaved()) setTimeout(() => toast('Running your saved program. PLC tab > Restore stock to go back.'), 800);
+  if (loadSaved()) setTimeout(() => toast('Running your saved program. To go back, open the PLC tab and press Restore stock.'), 800);
   requestAnimationFrame(frame);
   if (TEST) Object.assign(window.__dog, { showTab, importText, xref, find, card, techGo, refresh });
 })();

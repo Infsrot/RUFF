@@ -100,7 +100,7 @@
       if (!Line.ttInPos(w)) return 'The table is moving.';
       const f = Line.ttFront(w), k = Line.slotAtX(w, f, w.L.TT.x + w.L.SLOT[m[1] - 1]), g = w.tt.sides[f][k];
       if (!g) return 'No leg in that slot.';
-      return g.crooked ? 'There is a leg in that slot but one end is sitting high, about 8 mm off the sensor.' : 'Leg is down flat on the locator, right on the sensor face.';
+      return g.crooked ? 'There\'s a leg in that slot, but one end is sitting high, about 8 mm off the sensor.' : 'Leg is down flat on the locator, right on the sensor face.';
     }
     if ((m = /^ST4_Leg(\d)_OnPal$/.exec(p.tag))) {
       const pal = Line.palletAt(w, w.L.CV.s40); const g = pal && pal.slots[m[1] - 1];
@@ -121,7 +121,7 @@
     return lines;
   }
   function lookNest(w, plc) {
-    if (!Line.ttInPos(w)) return 'Turntable is moving.';
+    if (!Line.ttInPos(w)) return 'The turntable is moving.';
     const f = Line.ttFront(w), parts = [];
     let high = false;
     for (let i = 0; i < 4; i++) {
@@ -147,25 +147,25 @@
   const TYPES = {
     misload: { name: 'Misloaded leg', where: 'ST1', apply(w, r) { const slot = Math.floor(r() * 4); w.pending.misload = { slot }; return { slot }; },
       fixed: w => !w.pending.misload && !w.tt.sides.some(s => s.some(g => g && g.crooked)),
-      hints: ['Start was pressed but the table never turned. The load nest is the place to look.', 'Check which seated sensor is off on the Sequence or I/O tab, then look at the nest from the load side.', 'Hold the dog, reseat the leg that sits high, then reset.'] },
+      hints: ['Start was pressed, but the table never turned. Look at the load nest.', 'Check which seated sensor is off on the Sequence or I/O tab, then look at the nest from the load side.', 'Hold the dog, reseat the leg that\'s sitting high, then reset.'] },
     bumpy: { name: 'Leg shifted on the conveyor', where: 'ST4', apply(w, r) { w.pending.bumpy = { r: r() }; return {}; },
       fixed: w => !w.pending.bumpy && !w.pallets.some(p => p.slots.some(g => g && g.shifted)),
-      hints: ['ST4 did not like the pallet. Something about the legs on it.', 'Find which pallet leg sensor is off, then go look at the pallet. It is inside zone B.', 'Lock out zone B, reseat the leg on its V-block, come out, reset and start.'] },
+      hints: ['ST4 didn\'t like that pallet. Something\'s off with the legs on it.', 'Find which pallet leg sensor is off, then go look at the pallet. It\'s inside zone B.', 'Lock out zone B, reseat the leg on its V-block, come out, reset and start.'] },
     spatter: { name: 'Spatter on the weld nest sensor', where: 'ST2', apply(w) { w.links.ST2_Nest_PX.dirty = 1; return { tag: 'ST2_Nest_PX' }; },
       fixed: w => !w.links.ST2_Nest_PX.dirty,
-      hints: ['The weld nest says it still has a part, but G1 took them all.', 'PX-201 is on with nothing there. Go look at it. It is inside zone A.', 'Lock out zone A and clean the PX-201.'] },
+      hints: ['The weld nest says it still has a part, but Robot arm 3 took them all.', 'The weld nest sensor is on with nothing there. Go look at it. It\'s inside zone A.', 'Lock out zone A and clean the weld nest sensor.'] },
     dustPE: { name: 'Dusty photo eye', where: 'PE', apply(w) { w.links.CV_PE_Mid.dirty = 1; return { tag: 'CV_PE_Mid' }; },
       fixed: w => !w.links.CV_PE_Mid.dirty,
-      hints: ['The conveyor stopped on a jam but nothing looks jammed.', 'PE-351 reads blocked. Look at it from between the zones, no lockout needed.', 'Clean the lens on the PE-351, reset and start.'] },
+      hints: ['The conveyor stopped on a jam but nothing looks jammed.', 'The conveyor eye reads blocked. You can look at it from between the zones, no lockout needed.', 'Clean the conveyor eye\'s lens, then reset and start.'] },
     looseTerm: { name: 'Loose terminal', where: 'IO', apply(w, r) { const tag = pick(IO.NOT_MADE, r); w.links[tag].looseSig = 1; return { tag }; },
       fixed: (w, c) => !w.links[c.tag].looseSig,
       hints: ['An input never came on. The sensor might be fine.', 'Compare the sensor LED with the module LED on the I/O tab. If the sensor is on and the module is off, the problem is between them.', 'Meter the terminal at the I/O box and tighten the loose one.'] },
     brokenCable: { name: 'Broken sensor cable', where: 'field', apply(w, r) { const tag = pick(IO.NOT_MADE, r); w.links[tag].cable = 0; return { tag }; },
       fixed: (w, c) => !!w.links[c.tag].cable,
-      hints: ['An input never came on and the sensor shows no LEDs.', 'Meter the sensor plug. Supply missing at the plug but there at the terminal means the cable.', 'Replace the cable. Lock out first if the sensor is inside a fence.'] },
+      hints: ['An input never came on and the sensor shows no LEDs.', 'Meter the sensor plug. If the supply is there at the terminal but missing at the plug, it\'s the cable.', 'Replace the cable. Lock out first if the sensor is inside a fence.'] },
     deadSensor: { name: 'Dead sensor', where: 'field', apply(w, r) { const tag = pick(IO.NOT_MADE, r); w.links[tag].sensor = 0; return { tag }; },
       fixed: (w, c) => !!w.links[c.tag].sensor,
-      hints: ['An input never came on even though the part is right there.', 'Look at the sensor, then meter its plug. Good supply at the plug and no LEDs is a dead sensor.', 'Replace the sensor. Lock out first if it is inside a fence.'] }
+      hints: ['An input never came on even though the part is right there.', 'Look at the sensor, then meter its plug. If the plug has good supply and the sensor still has no LEDs, the sensor is dead.', 'Replace the sensor. Lock out first if it\'s inside a fence.'] }
   };
 
   // ---------- tech actions ----------
@@ -233,7 +233,7 @@
     return A;
   }
   function note(w, text) { (w.notes = w.notes || []).push({ t: w.t, text }); if (w.notes.length > 200) w.notes.shift(); return text; }
-  function swap(w, what) { w.counters.swaps++; note(w, `${what} swapped but the old one was fine.`); }
+  function swap(w, what) { w.counters.swaps++; note(w, `${what} swapped, but the old one was fine.`); }
   // how long each job takes Nic (sim seconds). Round 4 cut these about in half and gave each its own moves.
   const TIMES = { look: 1.5, meter: 3, metertb: 3, clean: 4, tighten: 3, reseat10: 3, reseat40: 3, cable: 12, sensor: 10, loto: 1.5, gate: 1.2, holddog: 1, releasedog: 1, press10: 1 };
   // which set of moves scene.js plays for each job
@@ -260,12 +260,12 @@
       case 'meter': return T(TM.meter, () => note(w, meterPlug(w, arg).join('. ') + '.'));
       case 'metertb': return T(TM.metertb, () => note(w, meterTB(w, arg).join('. ') + '.'));
       case 'clean': return T(TM.clean, () => { const L = w.links[P.tag]; note(w, L.dirty ? `Cleaned ${arg}. It was caked up.` : `Wiped ${arg}. It was already clean.`); L.dirty = 0; });
-      case 'tighten': return T(TM.tighten, () => { const L = w.links[arg]; note(w, L.looseSig ? `Tightened ${IO.byTag[arg].tb}. The wire was loose, it is tight now.` : `Checked ${IO.byTag[arg].tb}. Already tight.`); L.looseSig = 0; });
+      case 'tighten': return T(TM.tighten, () => { const L = w.links[arg]; note(w, L.looseSig ? `Tightened ${IO.byTag[arg].tb}. The wire was loose, and it\'s tight now.` : `Checked ${IO.byTag[arg].tb}. Already tight.`); L.looseSig = 0; });
       case 'cable': return T(TM.cable, () => { const L = w.links[P.tag]; if (L.cable) swap(w, `${arg} cable`); else note(w, `Replaced the ${arg} cable. The old one was crushed.`); L.cable = 1; });
       case 'sensor': return T(TM.sensor, () => { const L = w.links[P.tag]; if (L.sensor && !L.dirty) swap(w, arg); else note(w, `Replaced ${arg} and set the gap.`); L.sensor = 1; L.dirty = 0; });
       case 'reseat10': return T(TM.reseat10, () => {
         const f = Line.ttFront(w), k = Line.slotAtX(w, f, w.L.TT.x + w.L.SLOT[+arg]), g = w.tt.sides[f][k];
-        note(w, !g ? 'No leg in that slot.' : g.crooked ? `Reseated ${ST1_SLOT_NAMES[arg]}. It is down flat now.` : `${ST1_SLOT_NAMES[arg]} was already seated.`);
+        note(w, !g ? 'No leg in that slot.' : g.crooked ? `Reseated ${ST1_SLOT_NAMES[arg]}. It\'s down flat now.` : `${ST1_SLOT_NAMES[arg]} was already seated.`);
         if (g) g.crooked = 0;
       }, { reach: 1 });
       case 'reseat40': return T(TM.reseat40, () => {
@@ -273,7 +273,7 @@
         note(w, !g ? 'Nothing in that slot.' : g.shifted ? `Set the leg in slot ${+arg + 1} back on its V-block.` : `Leg in slot ${+arg + 1} was already in place.`);
         if (g) g.shifted = 0;
       });
-      case 'holddog': return T(TM.holddog, () => { plc.v.HMI_DogHold = 1; note(w, 'Hit HOLD DOG. The robot dog stops once it finishes what it is doing.'); });
+      case 'holddog': return T(TM.holddog, () => { plc.v.HMI_DogHold = 1; note(w, 'Hit HOLD DOG. The robot dog stops once it finishes what it\'s doing.'); });
       case 'releasedog': return T(TM.releasedog, () => { plc.v.HMI_DogHold = 0; note(w, 'Released the robot dog. It goes back to work.'); });
       case 'press10': return T(TM.press10, () => { w.press.ST1_L = 1; w.press.ST1_R = 1; setTimeoutSim(w, 0.6, () => { delete w.press.ST1_L; delete w.press.ST1_R; }); });
       case 'loto': return T(TM.loto, () => lotoStep(w, plc, arg, arg2));
@@ -302,11 +302,11 @@
       const safe = !Z.disc && Z.lock && Z.tag && Z.airP < 5;
       if (!safe) {
         w.counters.violations++;
-        note(w, `Opened the zone ${z} gate without a full lockout. The safety relay dropped the zone. That is a violation.`);
+        note(w, `Opened the zone ${z} gate without a full lockout. The safety relay dropped the zone. That\'s a LOTO violation.`);
       } else if (!Z.tried && !Z.triedCounted) { w.counters.trySkips++; Z.triedCounted = 1; note(w, `Went in without trying to start zone ${z} first.`); }
       Z.gate = 0;
     } else {
-      if (Line.INSIDE[w.tech.spot] === z) return note(w, 'Cannot shut the gate from inside.');
+      if (Line.INSIDE[w.tech.spot] === z) return note(w, 'Can\'t shut the gate from inside.');
       Z.gate = 1; Z.triedCounted = 0; note(w, `Zone ${z} gate shut.`);
     }
   }
@@ -497,7 +497,7 @@
     }
     hint() {
       const c = this.openCauses()[0];
-      if (!c) return 'Nothing wrong that I know of. If the line is stopped, check the alarms and the sequence tab.';
+      if (!c) return 'Nothing\'s wrong that I know of. If the line is stopped, check the Alarms and Sequence tabs.';
       const h = TYPES[c.type].hints[Math.min(c.hint, 2)];
       if (c.hint < 3) { c.hint++; this.hints++; }
       return h;

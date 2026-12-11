@@ -11,57 +11,58 @@
   // slides, in the order nic asked for. go.to names a place ui.js knows how to open (DOG.Tut.bind)
   const SL = [
     { id: 'welcome', t: 'Welcome to RUFF Manufacturing', p: [
-      'Robot dogs get built on this line, and you\'re Nic, the maintenance tech.',
-      'A shift runs 15 minutes. Faults pop up at random, and your job is to find them, fix them and get the line running again.',
-      'Pick Easy, Hard or Legendary. The 1x, 2x, 5x, 10x and Pause bubbles under the 3D view set the pace.',
-      'Each dog built is worth 100 points and fast fixes earn a bonus. Downtime, swapping good parts and skipping lockout steps cost you.'],
+      'You\'re Nic, the maintenance tech on a line that builds robot dogs.',
+      'Parts fail at random during a shift. When the line goes down, it\'s on you to find what broke and fix it.',
+      'A shift is 15 minutes on the sim clock. The 1x, 2x, 5x and 10x bubbles under the 3D view speed it up, and Pause stops it.',
+      'Every dog built is worth 100 points, and a quick fix earns a bonus. Downtime eats into your score, and so does swapping out a part that wasn\'t bad.'],
       go: { label: 'Start a shift', to: 'shift' } },
     { id: 'sound', t: 'Sound', p: [
       'Phone users: turn off silent mode / turn your ringer on to hear the music.',
-      'The music starts on your first tap. The speaker button mutes and unmutes it without stopping the song, the slider sets the volume and Next skips ahead.'],
+      'The music starts the first time you tap anywhere. The speaker button mutes it without stopping the song. Use the slider for volume and Next to skip.'],
       go: { label: 'Take me there', to: 'sound' } },
     { id: 'start', t: 'Starting a shift', p: [
-      'Open Shift difficulty and pick Easy, Hard or Legendary. The line resets and starts running on its own.',
-      'The LINE chip under the 3D view says AUTO while it runs and STOPPED when it doesn\'t.',
-      'Each zone has a stack light: green is running, flashing amber is stopped, red is an alarm. If the line stops, RESET clears the alarms and START gets it going again.'],
+      'Open Shift difficulty and pick Easy, Hard or Legendary. The line resets and starts up by itself.',
+      'The LINE chip under the 3D view reads AUTO while the line runs and STOPPED when it doesn\'t.',
+      'Each zone has a stack light. Green means running, flashing amber means stopped, and red means there\'s an alarm.',
+      'If the line stops, press RESET to clear the alarms, then START.'],
       go: { label: 'Take me there', to: 'shift' } },
     { id: 'fault', t: 'When a fault hits', p: [
-      'The alarm bar under the 3D view turns red and names the alarm. Tap it to open the Alarms tab.',
-      'The stack light on that zone goes red, and the music switches to a fault track until the line is back up.'],
+      'The alarm bar under the 3D view turns red and tells you what tripped. Tap it to jump to the Alarms tab.',
+      'That zone\'s stack light goes red, and the music changes until the line is back up.'],
       go: { label: 'Take me there', to: 'alarm' } },
     { id: 'fix', t: 'Fixing a fault', p: [
-      'Send Nic to the spot with Go to. If the spot is inside a fence, lock out that zone first.',
-      'Then follow the highlighted action buttons. When the fix is in, RESET and START bring the line back.',
-      'The hint glow always points at the next step. Turn it off in Shift difficulty when you want a real test.'],
+      'Use Go to to send Nic to the spot. If it\'s inside a fence, lock out that zone first.',
+      'Then work through the action buttons. Once the fix is in, press RESET and START.',
+      'The hint glow always points to the next step. You can turn it off in Shift difficulty when you want to test yourself.'],
       go: { label: 'Take me there', to: 'nic' } },
     { id: 'hmi', t: 'Line HMI', p: [
-      'The main controls: START, STOP, RESET and HOLD DOG.',
-      'Under them you can see every station, robot arm and the robot dog at a glance, and what each one is doing right now.'],
+      'START, STOP, RESET and HOLD DOG are up top.',
+      'Below them, every station, robot arm and the robot dog shows what it\'s doing right now.'],
       go: { label: 'Take me there', to: 'tab:hmi' } },
     { id: 'alm', t: 'Alarms', p: [
-      'Every active alarm, with the time it came on and the step its station was on.',
-      'The one marked 1st is the first out. It came on before the others, so start there. The rest are often just knock-on effects.'],
+      'Every alarm that\'s on right now, with the time it came in and the step its station was on.',
+      'Start with the one marked 1st. It tripped before the others, and the rest are usually just side effects of it.'],
       go: { label: 'Take me there', to: 'tab:alm' } },
     { id: 'seq', t: 'Sequence', p: [
-      'Each station works through numbered steps. This shows the step it\'s on and what it\'s waiting for before it can move on.',
-      'When the line stops, the station that\'s stuck tells you which input it never got.'],
+      'Each station runs through numbered steps. This tab shows which step it\'s on and what it\'s waiting for.',
+      'When the line stops, the stuck station tells you which input it never got.'],
       go: { label: 'Take me there', to: 'tab:seq' } },
     { id: 'plc', t: 'PLC', p: [
-      'The live ladder program, running as you watch. Green shows where power is flowing.',
-      'Search a tag or device, like PX-101 or Conveyor eye. A contact that should be green but isn\'t points right at the problem.',
-      'Click a rung to edit it. Restore stock puts the original program back.'],
+      'This is the live ladder program. Green shows where power is flowing.',
+      'Search for a tag or a part, like Load sensor 1 or Conveyor eye. A contact that should be green but isn\'t will point you right at the problem.',
+      'Click a rung to edit it. The Try it guide under the ladder walks you through your first one, and Restore stock puts the original program back.'],
       go: { label: 'Take me there', to: 'tab:plc' } },
     { id: 'io', t: 'I/O', p: [
-      'The input and output lights on the two I/O drops, like the real cards. Amber inputs are on, green outputs are on.',
-      'Forced points show up here too, with a warning bar over the 3D view. A force stays on until you take it off.'],
+      'The input and output lights on both I/O drops, laid out like the real cards. A lit amber input is on, and a lit green output is on.',
+      'Forced points show here too, and a warning bar comes up over the 3D view. A force stays on until you take it off.'],
       go: { label: 'Take me there', to: 'tab:io' } },
     { id: 'nic', t: 'Nic', p: [
-      'Send Nic anywhere on the floor, then use his tools: look, meter, clean, tighten, replace a part and lock out a zone.',
-      'The same buttons sit under the 3D view too, so you can work without leaving the line.'],
+      'Send Nic anywhere on the floor, then pick a tool. He can look, use his meter, clean, tighten, swap a part or lock out a zone.',
+      'The same buttons sit under the 3D view, so you can work without leaving the line.'],
       go: { label: 'Take me there', to: 'tab:tech' } },
-    { id: 'ready', t: 'You\'re ready.', p: [
+    { id: 'ready', t: 'You\'re ready', p: [
       'Pick a difficulty and start your first shift. Good luck out there.',
-      'You can open this again any time with How to play at the top of the page.'],
+      'Need this again? Hit How to play at the top of the page.'],
       go: { label: 'Start a shift', to: 'shift' }, alt: { label: 'Replay tutorial', to: 'replay' } }
   ];
 

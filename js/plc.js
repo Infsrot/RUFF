@@ -105,9 +105,13 @@
 
   // ---------- program text ----------
   const q = s => '"' + String(s || '').replace(/"/g, "'").replace(/\n/g, ' ') + '"';
-  // stations were ST1..ST5 before round 4, now ST1..ST5. Old saves and exports get renamed on the way in.
-  // Only the station names change: step numbers (MOV(10,...)) and device names (PX-101) stay as they are.
-  const migrate = text => String(text).replace(/(^|[^A-Za-z0-9])ST([1-5])0(?=_|\b)/g, '$1ST$2');
+  // Old saves and exports get renamed on the way in, so a program someone saved in their browser keeps working.
+  // Round 4: stations were ST10..ST50, now ST1..ST5 (step numbers like MOV(10,...) stay as they are).
+  // Round 10: the robot tags were R1, R2, G1, G2, G3, B1, B2, now Arm1..Arm7, numbered down the line.
+  const ARMS = { R1: 'Arm1', R2: 'Arm2', G1: 'Arm3', G2: 'Arm4', G3: 'Arm5', B1: 'Arm6', B2: 'Arm7' };
+  const migrate = text => String(text).replace(/(^|[^A-Za-z0-9])ST([1-5])0(?=_|\b)/g, '$1ST$2')
+    .replace(/(^|[^\w-])(R1|R2|G1|G2|G3|B1|B2)(?=_BoltAtNose\b|[^\w-]|$)/gm, (m, a, k) => a + ARMS[k])
+    .replace(/\bALM_(R1|R2|G1|G2|G3|B1|B2)\b/g, (m, k) => 'ALM_' + ARMS[k]);
   function parseProgram(text) {
     const lines = migrate(text).replace(/\r/g, '').split('\n');
     const prog = { tags: {}, tagOrder: [], programs: [] };

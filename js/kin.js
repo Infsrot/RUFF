@@ -6,10 +6,10 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   // ped = pedestal height, L1 upper arm, L2 forearm, lt wrist to tool tip
   const RSPEC = {
-    R1: { ped: 0.42, L1: 0.72, L2: 0.74, lt: 0.3 }, R2: { ped: 0.42, L1: 0.72, L2: 0.74, lt: 0.3 },
-    G1: { ped: 0.42, L1: 0.8, L2: 0.78, lt: 0.2 },
-    G2: { ped: 0.3, L1: 0.72, L2: 0.72, lt: 0.22 }, G3: { ped: 0.3, L1: 0.72, L2: 0.72, lt: 0.22 },
-    B1: { ped: 0.55, L1: 0.8, L2: 0.78, lt: 0.24 }, B2: { ped: 0.55, L1: 0.8, L2: 0.78, lt: 0.24 }
+    Arm1: { ped: 0.42, L1: 0.72, L2: 0.74, lt: 0.3 }, Arm2: { ped: 0.42, L1: 0.72, L2: 0.74, lt: 0.3 },
+    Arm3: { ped: 0.42, L1: 0.8, L2: 0.78, lt: 0.2 },
+    Arm4: { ped: 0.3, L1: 0.72, L2: 0.72, lt: 0.22 }, Arm5: { ped: 0.3, L1: 0.72, L2: 0.72, lt: 0.22 },
+    Arm6: { ped: 0.55, L1: 0.8, L2: 0.78, lt: 0.24 }, Arm7: { ped: 0.55, L1: 0.8, L2: 0.78, lt: 0.24 }
   };
   const shY = id => 0.03 + RSPEC[id].ped + 0.4;
   // Tool direction for a robot at its TCP. a = tilt from straight down, yaw = heading of the tilt.

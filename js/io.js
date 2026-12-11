@@ -31,6 +31,8 @@
     ['ZA', 3, 'O', 4, 'ZA_Stack_Red', 'LT-A1R', 'lamp', 'GATE_A', 'Zone A stack light red'],
     ['ZA', 3, 'O', 5, 'ZA_Stack_Amber', 'LT-A1A', 'lamp', 'GATE_A', 'Zone A stack light amber'],
     ['ZA', 3, 'O', 6, 'ZA_Stack_Green', 'LT-A1G', 'lamp', 'GATE_A', 'Zone A stack light green'],
+    // round 10: a spare blue lamp on top of the zone A stack. No stock rung drives it, so it's free for the PLC Try it guide
+    ['ZA', 3, 'O', 7, 'ZA_Stack_Blue', 'LT-A1B', 'lamp', 'GATE_A', 'Zone A stack light blue (spare, free for your own rung)'],
     ['ZA', 4, 'I', 0, 'CV_PE_Mid', 'PE-351', 'pe', 'PE', 'Conveyor photo eye between zones (on = beam blocked)'],
     ['ZA', 4, 'I', 1, 'CV_OL_OK', 'OL-351', 'aux', 'PANEL', 'Conveyor motor overload not tripped'],
     ['ZA', 5, 'O', 0, 'CV_Run', 'M-351', 'mot', 'PE', 'Pallet conveyor run'],
@@ -42,8 +44,8 @@
     ['ZB', 1, 'I', 5, 'ST4_Body_Pres', 'PX-406', 'px', 'ST4', 'Dog body on its carrier at the marriage nest'],
     ['ZB', 1, 'I', 6, 'ST4_Clamped', 'PX-407', 'px', 'ST4', 'Body clamp closed'],
     ['ZB', 1, 'I', 7, 'ST4_Unclamped', 'PX-408', 'px', 'ST4', 'Body clamp open'],
-    ['ZB', 2, 'I', 0, 'B1_BoltAtNose', 'PX-411', 'px', 'ST4', 'Bolt sitting in the B1 nose'],
-    ['ZB', 2, 'I', 1, 'B2_BoltAtNose', 'PX-412', 'px', 'ST4', 'Bolt sitting in the B2 nose'],
+    ['ZB', 2, 'I', 0, 'Arm6_BoltAtNose', 'PX-411', 'px', 'ST4', 'Bolt sitting in the nose of Robot arm 6'],
+    ['ZB', 2, 'I', 1, 'Arm7_BoltAtNose', 'PX-412', 'px', 'ST4', 'Bolt sitting in the nose of Robot arm 7'],
     ['ZB', 2, 'I', 2, 'BF1_Level_OK', 'LS-421', 'px', 'BF', 'Bowl feeder 1 has bolts'],
     ['ZB', 2, 'I', 3, 'BF2_Level_OK', 'LS-422', 'px', 'BF', 'Bowl feeder 2 has bolts'],
     ['ZB', 2, 'I', 4, 'ZB_Gate_Closed', 'SW-B1', 'sw', 'GATE_B', 'Zone B gate closed (safety switch, monitor contact)'],
@@ -54,8 +56,8 @@
     ['ZB', 3, 'I', 1, 'ST5_Test_OK', 'RX-502', 'aux', 'ST5', 'Finished dog says its self test passed (radio relay)'],
     ['ZB', 4, 'O', 0, 'ST4_Stop_Down', 'SOL-401', 'sol', 'ST4', 'Drop the ST4 pallet stop'],
     ['ZB', 4, 'O', 1, 'ST4_Clamp_Sol', 'SOL-402', 'sol', 'ST4', 'Close the body clamp'],
-    ['ZB', 4, 'O', 2, 'BF1_Feed', 'SOL-421', 'sol', 'BF', 'Blow one bolt from feeder 1 up to B1'],
-    ['ZB', 4, 'O', 3, 'BF2_Feed', 'SOL-422', 'sol', 'BF', 'Blow one bolt from feeder 2 up to B2'],
+    ['ZB', 4, 'O', 2, 'BF1_Feed', 'SOL-421', 'sol', 'BF', 'Blow one bolt from feeder 1 up to Robot arm 6'],
+    ['ZB', 4, 'O', 3, 'BF2_Feed', 'SOL-422', 'sol', 'BF', 'Blow one bolt from feeder 2 up to Robot arm 7'],
     ['ZB', 4, 'O', 4, 'BC_Run', 'M-451', 'mot', 'ST4', 'Body conveyor run'],
     ['ZB', 4, 'O', 5, 'BC_Nest_Stop_Down', 'SOL-451', 'sol', 'ST4', 'Drop the body stop at the nest'],
     ['ZB', 4, 'O', 6, 'ST5_Test_Start', 'TX-501', 'aux', 'ST5', 'Tell the finished dog to power up and self test'],
@@ -71,7 +73,7 @@
     'PX-111': 'Table stop sensor', 'PX-112': 'Pin in sensor', 'PX-113': 'Pin out sensor', 'PX-201': 'Weld nest sensor', 'PX-301': 'ST3 pallet sensor',
     'SW-A1': 'Gate A switch', 'DS-A1': 'Disconnect A', 'PS-A1': 'Air switch A', 'SR-A': 'Safety relay A',
     'SOL-111': 'Pin valve', 'M-111': 'Table motor', 'SOL-301': 'ST3 stop valve', 'LT-101': 'Load lamp',
-    'LT-A1R': 'Zone A red light', 'LT-A1A': 'Zone A amber light', 'LT-A1G': 'Zone A green light',
+    'LT-A1R': 'Zone A red light', 'LT-A1A': 'Zone A amber light', 'LT-A1G': 'Zone A green light', 'LT-A1B': 'Zone A blue light',
     'PE-351': 'Conveyor eye', 'OL-351': 'Conveyor overload', 'M-351': 'Conveyor motor',
     'PX-401': 'Pallet leg sensor 1', 'PX-402': 'Pallet leg sensor 2', 'PX-403': 'Pallet leg sensor 3', 'PX-404': 'Pallet leg sensor 4',
     'PX-405': 'ST4 pallet sensor', 'PX-406': 'Body sensor', 'PX-407': 'Clamp closed sensor', 'PX-408': 'Clamp open sensor',
@@ -83,10 +85,10 @@
     'RD-01': 'Robot dog', 'ZA_IO': 'I/O box A', 'ZB_IO': 'I/O box B', 'BF1': 'Bolt feeder 1', 'BF2': 'Bolt feeder 2'
   };
   // the seven arms, numbered down the line: welders, the leg lifter, the two leg placers, the two bolters
-  const ROBOT_NAMES = { R1: 'Robot arm 1', R2: 'Robot arm 2', G1: 'Robot arm 3', G2: 'Robot arm 4', G3: 'Robot arm 5', B1: 'Robot arm 6', B2: 'Robot arm 7' };
+  const ROBOT_NAMES = { Arm1: 'Robot arm 1', Arm2: 'Robot arm 2', Arm3: 'Robot arm 3', Arm4: 'Robot arm 4', Arm5: 'Robot arm 5', Arm6: 'Robot arm 6', Arm7: 'Robot arm 7' };
   const NM_RE = new RegExp('(^|[^\\w.:-])(' + Object.keys(NAMES).sort((a, b) => b.length - a.length).map(k => k.replace(/[-]/g, '\\-')).join('|') + ')(?![\\w-])', 'g');
-  const RB_RE = /(^|[^\w.:-])(R1|R2|G1|G2|G3|B1|B2)(?![\w:-]|\.\w)/g;
-  // plain names in a line of text: "Clean PX-201" reads "Clean Weld nest sensor", "G1 fault" reads "Robot arm 3 fault"
+  const RB_RE = /(^|[^\w.:-])(Arm1|Arm2|Arm3|Arm4|Arm5|Arm6|Arm7)(?![\w:-]|\.\w)/g;
+  // plain names in a line of text: "Clean PX-201" reads "Clean Weld nest sensor", "Arm3 fault" reads "Robot arm 3 fault"
   DOG.nm = t => t == null ? t : String(t).replace(NM_RE, (m, a, k) => a + NAMES[k]).replace(RB_RE, (m, a, k) => a + ROBOT_NAMES[k])
     .replace(/\b([A-Z][a-z]+) \1\b/g, '$1'); // "Conveyor PE-351" would read "Conveyor Conveyor eye"
   DOG.NAMES = NAMES; DOG.ROBOT_NAMES = ROBOT_NAMES;
@@ -126,7 +128,7 @@
   // devices a fault can break by "not made" (they must come on during a normal cycle)
   const NOT_MADE = ['ST1_Leg1_Seated', 'ST1_Leg2_Seated', 'ST1_Leg3_Seated', 'ST1_Leg4_Seated', 'TT_Pin_In', 'ST3_Pal_Pres',
     'ST4_Leg1_OnPal', 'ST4_Leg2_OnPal', 'ST4_Leg3_OnPal', 'ST4_Leg4_OnPal', 'ST4_Pal_Pres', 'ST4_Body_Pres', 'ST4_Clamped',
-    'B1_BoltAtNose', 'B2_BoltAtNose', 'ST5_Dog_Pres'];
+    'Arm6_BoltAtNose', 'Arm7_BoltAtNose', 'ST5_Dog_Pres'];
 
   function newLink() { return { cable: 1, sensor: 1, dirty: 0, looseSig: 0 }; }
   // V at each test point for an input. target = what the sensor should see; fuseOK = branch fuse good.

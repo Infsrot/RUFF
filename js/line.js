@@ -17,7 +17,7 @@
     NEST_Y: 0.865,
     RACK: { x: -10.75, z: 2.4 },
     DOG_SPOTS: { CHG: [-10.0, 3.8, PI], RACK: [-9.88, 2.4, -PI / 2], LOAD: [-5.6, 2.52, PI], PED: [-4.2, 2.74, PI], MID: [-7.8, 2.62, 0] },
-    // RD-01 walks behind the ST1 spot (Nic stands there at z 2.35) on its way to and from the load side
+    // the robot dog walks behind the ST1 spot (Nic stands there at z 2.35) on its way to and from the load side
     DOG_VIA: { W: [-7.6, 2.95], E: [-6.2, 2.95] },
     PED: { x: -4.2, z: 2.08 },
     LC_Z: 2.06,
@@ -28,7 +28,7 @@
     PAD: { x: 3.6, z: 1.75 },
     HIRE: { x: 10.25, z: 1.6, dx: -1.0, max: 3, aisle: 2.4, door: [11.6, 2.2], sq: [7.82, 0.42, 10.76, 3.36] }, // slot 0 sits by the door, so the oldest dog walks straight out. sq = the taped square [x0, z0, x1, z1] (round 5: one square, no slot boxes)
     // round 6: finished dogs check in at CK in the taped square (facing the Maintenance Group Lead), then roam these spots until the shift resets.
-    // AP is the corner of the aisle they wait at. The spots and paths stay off Nic's walkways, the aisle, RD-01's corner and the AGV lane
+    // AP is the corner of the aisle they wait at. The spots and paths stay off Nic's walkways, the aisle, the robot dog's corner and the AGV lane
     ROAM: { CK: [8.6, 1.5], AP: [8.6, 2.4], LEAD: [10.15, -0.2], cap: 7, EXIT: 'E1',
       N: { CK: [8.6, 1.5], Y0: [8.9, 0.25], Y1: [8.5, -1.4], Y2: [9.1, -3.0], Y3: [7.9, -4.3], Y4: [9.6, -4.4], E1: [10.1, 1.4], E2: [9.7, 3.8],
         P1: [8.6, 4.6], P2: [6.6, 4.9], P3: [5.2, 4.25], Q: [2.45, 4.25], Q2: [1.75, 5.35], P6: [-0.3, 5.05], P7: [-2.7, 4.7], P9: [-1.2, 6.05], P10: [-3.1, 6.05] },
@@ -52,17 +52,17 @@
   const hipPos = (cz, h) => V(L.BC.x + HIP[h][0] * L.HIP_DX, L.HIP_Y, cz + HIP[h][1] * L.HIP_DZ);
 
   const ROB = {
-    R1: { zone: 'A', base: [-6.8, 0.3], home: [-6.65, 1.35, 0.2], tool: 'torch', kind: 'weld', name: 'R1, welder' },
-    R2: { zone: 'A', base: [-4.4, 0.3], home: [-4.55, 1.35, 0.2], tool: 'torch', kind: 'weld', name: 'R2, welder' },
-    G1: { zone: 'A', base: [-5.6, -0.6], home: [-5.6, 1.4, -0.1], tool: 'rake', kind: 'grip', name: 'G1, leg lifter' },
-    G2: { zone: 'B', base: [2.7, -0.85], home: [2.55, 1.45, -1.25], tool: 'grip', kind: 'grip', name: 'G2, leg placer' },
-    G3: { zone: 'B', base: [2.7, -2.75], home: [2.55, 1.45, -2.35], tool: 'grip', kind: 'grip', name: 'G3, leg placer' },
-    B1: { zone: 'B', base: [4.45, -0.95], home: [4.15, 1.68, -1.25], tool: 'nut', kind: 'bolt', name: 'B1, bolter' },
-    B2: { zone: 'B', base: [4.45, -2.65], home: [4.15, 1.68, -2.35], tool: 'nut', kind: 'bolt', name: 'B2, bolter' }
+    Arm1: { zone: 'A', base: [-6.8, 0.3], home: [-6.65, 1.35, 0.2], tool: 'torch', kind: 'weld', name: 'Robot arm 1, welder' },
+    Arm2: { zone: 'A', base: [-4.4, 0.3], home: [-4.55, 1.35, 0.2], tool: 'torch', kind: 'weld', name: 'Robot arm 2, welder' },
+    Arm3: { zone: 'A', base: [-5.6, -0.6], home: [-5.6, 1.4, -0.1], tool: 'rake', kind: 'grip', name: 'Robot arm 3, leg lifter' },
+    Arm4: { zone: 'B', base: [2.7, -0.85], home: [2.55, 1.45, -1.25], tool: 'grip', kind: 'grip', name: 'Robot arm 4, leg placer' },
+    Arm5: { zone: 'B', base: [2.7, -2.75], home: [2.55, 1.45, -2.35], tool: 'grip', kind: 'grip', name: 'Robot arm 5, leg placer' },
+    Arm6: { zone: 'B', base: [4.45, -0.95], home: [4.15, 1.68, -1.25], tool: 'nut', kind: 'bolt', name: 'Robot arm 6, bolter' },
+    Arm7: { zone: 'B', base: [4.45, -2.65], home: [4.15, 1.68, -2.35], tool: 'nut', kind: 'bolt', name: 'Robot arm 7, bolter' }
   };
 
   // ---------- tech walking graph ----------
-  // the aisle runs at z 3.6 past RD-01's stops (its tail reaches 3.16 at the start pedestal), 2.95 by the panel and bench,
+  // the aisle runs at z 3.6 past the robot dog's stops (its tail reaches 3.16 at the start pedestal), 2.95 by the panel and bench,
   // and 3.4 past zone B and the test pad (a new dog turning at the top of the pad swings out to z 2.9)
   const SPOTS = {
     BENCH: [0.8, 3.3, 0], PANEL: [-1.0, 3.3, 0], ST1: [-6.9, 2.35, PI], LOTO_A: [-2.65, 1.62, PI], GATE_A: [-3.45, 1.62, PI],
@@ -227,8 +227,8 @@
       case 'ST4_Body_Pres': { const c = carrierAt(w, L.BC.nest); return !!(c && c.body); }
       case 'ST4_Clamped': return (w.clamp || 0) > 0.95 && !!carrierAt(w, L.BC.nest);
       case 'ST4_Unclamped': return (w.clamp || 0) < 0.05;
-      case 'B1_BoltAtNose': return !!w.rob.B1.nose;
-      case 'B2_BoltAtNose': return !!w.rob.B2.nose;
+      case 'Arm6_BoltAtNose': return !!w.rob.Arm6.nose;
+      case 'Arm7_BoltAtNose': return !!w.rob.Arm7.nose;
       case 'BF1_Level_OK': return w.feeders.BF1.level > 0.1;
       case 'BF2_Level_OK': return w.feeders.BF2.level > 0.1;
       case 'ST5_Dog_Pres': {
@@ -354,7 +354,7 @@
     // bowl feeders: one bolt per rising edge of the feed output
     ['BF1', 'BF2'].forEach((f, i) => {
       const F = w.feeders[f], on = w.out[f + '_Feed'] && zoneAir(w, 'B');
-      if (on && !F.last && F.level > 0.1) w.bolts.push({ id: ids++, f, rob: i ? 'B2' : 'B1', t: 0, where: 'tube' });
+      if (on && !F.last && F.level > 0.1) w.bolts.push({ id: ids++, f, rob: i ? 'Arm7' : 'Arm6', t: 0, where: 'tube' });
       F.last = on ? 1 : 0;
     });
     w.bolts.forEach(b => {
@@ -373,13 +373,13 @@
     const H = r.homeP, path = [];
     const locked = ttInPos(w) && w.tt.pin > 0.95 && Math.abs(w.tt.vel) < 0.01;
     if (r.kind === 'weld') {
-      if (prog !== 1) return refuse(w, r, 19, `Program ${prog} is not taught on ${r.id}. Only program 1 (weld 2 knee brackets).`);
-      if (!locked) return refuse(w, r, 11, `${r.id} will not weld: turntable is not locked at a stop.`);
-      const back = 1 - ttFront(w), left = r.id === 'R1';
+      if (prog !== 1) return refuse(w, r, 19, `Program ${prog} isn\'t taught on ${r.id}. Only program 1 (weld 2 knee brackets).`);
+      if (!locked) return refuse(w, r, 11, `${r.id} won\'t weld: the turntable isn\'t locked at a stop.`);
+      const back = 1 - ttFront(w), left = r.id === 'Arm1';
       const ks = [0, 1, 2, 3].filter(k => { const p = slotPos(w, back, k); return left ? p.x < L.TT.x : p.x > L.TT.x; })
         .sort((a, b) => left ? slotPos(w, back, a).x - slotPos(w, back, b).x : slotPos(w, back, b).x - slotPos(w, back, a).x);
       const legs = ks.map(k => w.tt.sides[back][k]).filter(Boolean);
-      if (!legs.length) return refuse(w, r, 12, `${r.id} will not weld: no legs at the weld nest.`);
+      if (!legs.length) return refuse(w, r, 12, `${r.id} won\'t weld: no legs at the weld nest.`);
       const sl = left ? 1 : 1.12;
       legs.forEach(g => {
         const x = g.p.x, z = g.p.z, y = g.p.y + 0.06;
@@ -387,14 +387,14 @@
           M(x, y, z + 0.045, 2.2, { arc: 1, leg: g, on: () => { g.welded = 1; g.weldP = 1; } }), M(x, y + 0.2, z + 0.05, 0.5));
       });
       path.push(M(H.x, H.y, H.z, 1.3 * sl));
-    } else if (r.id === 'G1') {
-      if (prog !== 1) return refuse(w, r, 29, `Program ${prog} is not taught on G1. Only program 1 (nest to pallet).`);
-      if (!locked) return refuse(w, r, 21, 'G1 will not pick: turntable is not locked at a stop.');
+    } else if (r.id === 'Arm3') {
+      if (prog !== 1) return refuse(w, r, 29, `Program ${prog} isn\'t taught on Arm3. Only program 1 (nest to pallet).`);
+      if (!locked) return refuse(w, r, 21, 'Arm3 won\'t pick: the turntable isn\'t locked at a stop.');
       const back = 1 - ttFront(w), nc = nestCenter(w, back);
-      if (!w.tt.sides[back].some(x => x)) return refuse(w, r, 22, 'G1 will not pick: nothing in the weld side nest.');
+      if (!w.tt.sides[back].some(x => x)) return refuse(w, r, 22, 'Arm3 won\'t pick: nothing in the weld side nest.');
       const pal = palletAt(w, L.CV.s30);
-      if (!pal) return refuse(w, r, 23, 'G1 will not place: no pallet at the ST3 stop.');
-      if (pal.slots.some(x => x)) return refuse(w, r, 24, 'G1 will not place: the pallet at ST3 already has legs on it.');
+      if (!pal) return refuse(w, r, 23, 'Arm3 won\'t place: no pallet at the ST3 stop.');
+      if (pal.slots.some(x => x)) return refuse(w, r, 24, 'Arm3 won\'t place: the pallet at ST3 already has legs on it.');
       const pp = palletPos(L.CV.s30), gy = L.NEST_Y + 0.07, py = pp.y + 0.14;
       path.push(M(nc.x, 1.2, nc.z, 1.3), M(nc.x, gy, nc.z, 0.6),
         M(nc.x, gy, nc.z, 0.4, { g: 1, on: () => {
@@ -415,15 +415,15 @@
           });
           r.carry = [];
         } }), M(pp.x, 1.2, pp.z, 0.5), M(H.x, H.y, H.z, 1.2));
-    } else if (r.id === 'G2' || r.id === 'G3') {
-      if (prog !== 1 && prog !== 2) return refuse(w, r, 43, `Program ${prog} is not taught on ${r.id}. Program 1 = left leg, 2 = right leg.`);
+    } else if (r.id === 'Arm4' || r.id === 'Arm5') {
+      if (prog !== 1 && prog !== 2) return refuse(w, r, 43, `Program ${prog} isn\'t taught on ${r.id}. Program 1 is the left leg, 2 is the right leg.`);
       const c = carrierAt(w, L.BC.nest);
-      if (!c || !c.body) return refuse(w, r, 44, `${r.id} will not present: no body at the nest.`);
-      if (w.clamp < 0.95) return refuse(w, r, 42, `${r.id} will not present: body is not clamped.`);
-      const slot = (r.id === 'G2' ? 0 : 2) + (prog - 1), hip = slot;
+      if (!c || !c.body) return refuse(w, r, 44, `${r.id} won\'t present: no body at the nest.`);
+      if (w.clamp < 0.95) return refuse(w, r, 42, `${r.id} won\'t present: the body isn\'t clamped.`);
+      const slot = (r.id === 'Arm4' ? 0 : 2) + (prog - 1), hip = slot;
       const pal = palletAt(w, L.CV.s40), g = pal && pal.slots[slot];
-      if (!g) return refuse(w, r, 41, `${r.id} will not pick: no leg in pallet slot ${slot + 1}.`);
-      if (c.body.legs[hip]) return refuse(w, r, 45, `${r.id} will not present: hip ${hip + 1} already has a leg.`);
+      if (!g) return refuse(w, r, 41, `${r.id} won\'t pick: no leg in pallet slot ${slot + 1}.`);
+      if (c.body.legs[hip]) return refuse(w, r, 45, `${r.id} won\'t present: hip ${hip + 1} already has a leg.`);
       const pp = palletPos(L.CV.s40), lx = pp.x + L.SLOT[slot], hp = hipPos(c.z, hip), gy = pp.y + 0.14;
       const ty = hp.y - L.LEG_LEN / 2 + 0.06;
       // the leg hangs almost to the rollers under the hip, so it comes in from the robot's side of the body, not from below
@@ -433,12 +433,12 @@
         M(lx, 1.3, pp.z, 0.6), M(hp.x, 1.5, hp.z + side * 0.24, 1.5, { lp: 1 }), M(hp.x, ty - 0.02, hp.z + side * 0.24, 0.6, { lp: 1 }), M(hp.x, ty, hp.z, 0.6, { lp: 1 }));
       r.hipP = hp; r.hold = 1;
     } else if (r.kind === 'bolt') {
-      if (prog < 1 || prog > 4) return refuse(w, r, 39, `Program ${prog} is not taught on ${r.id}. Programs 1 to 4, one per bolt.`);
-      if (!r.nose) return refuse(w, r, 31, `${r.id} will not drive: no bolt in the nose.`);
-      const pair = Math.ceil(prog / 2), bolt = (prog - 1) % 2, hip = (r.id === 'B1' ? 0 : 2) + (pair - 1);
-      const gr = w.rob[r.id === 'B1' ? 'G2' : 'G3'];
+      if (prog < 1 || prog > 4) return refuse(w, r, 39, `Program ${prog} isn\'t taught on ${r.id}. Programs 1 to 4, one per bolt.`);
+      if (!r.nose) return refuse(w, r, 31, `${r.id} won\'t drive: no bolt in the nose.`);
+      const pair = Math.ceil(prog / 2), bolt = (prog - 1) % 2, hip = (r.id === 'Arm6' ? 0 : 2) + (pair - 1);
+      const gr = w.rob[r.id === 'Arm6' ? 'Arm4' : 'Arm5'];
       const c = carrierAt(w, L.BC.nest);
-      if (!c || gr.st !== 'done' || gr.hip !== hip) return refuse(w, r, 32, `${r.id} will not drive: no leg held at hip ${hip + 1}.`);
+      if (!c || gr.st !== 'done' || gr.hip !== hip) return refuse(w, r, 32, `${r.id} won\'t drive: no leg held at hip ${hip + 1}.`);
       const hp = hipPos(c.z, hip), bz = hp.z + (bolt ? 0.035 : -0.035), by = hp.y + 0.02;
       path.push(M(hp.x, by + 0.2, bz, 1.0), M(hp.x, by + 0.045, bz, 0.4),
         M(hp.x, by + 0.02, bz, 1.1, { spin: 1, start: () => { r.nose = 0; if (r.noseBolt) { r.noseBolt.where = 'gone'; r.noseBolt = null; } c.body.bolts[hip * 2 + bolt] = 1; },
@@ -465,7 +465,7 @@
     if (r.st === 'idle' && start && !r.lastStart) buildProg(w, r, io.Cmd_Prog | 0);
     else if (r.st === 'done' && r.kind !== 'grip' && !start) r.st = 'idle';
     else if (r.st === 'done' && r.hold && rel && !r.lastRel) releaseProg(w, r);
-    else if (r.st === 'done' && r.id === 'G1' && !start) r.st = 'idle';
+    else if (r.st === 'done' && r.id === 'Arm3' && !start) r.st = 'idle';
     r.lastStart = start; r.lastRel = rel;
     const moving = (r.st === 'run' && start) || r.st === 'ret';
     if (moving) {
@@ -502,7 +502,7 @@
   }
   const near = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) < 0.02;
 
-  // ---------- RD-01, the production dog ----------
+  // ---------- the robot dog that loads the line ----------
   function stowTip(d) {
     const c = Math.cos(d.ry), s = Math.sin(d.ry), lx = 0, lz = 0.40;
     d.arm.stowP = V(d.x + lx * c + lz * s, 0.86, d.z - lx * s + lz * c);
@@ -614,7 +614,7 @@
   }
 
   // ---------- finished dogs ----------
-  // free distance in front of a walking dog: other dogs, the tech, RD-01 (a dog stops rather than walk into someone)
+  // free distance in front of a walking dog: other dogs, the tech, the robot dog (a dog stops rather than walk into someone)
   // gap from a point to a dog's footprint (0.42 m half length along its heading, 0.25 m half width)
   function rectGap(o, x, z) {
     const c = Math.cos(o.ry), s = Math.sin(o.ry), rx = x - o.x, rz = z - o.z;
@@ -623,12 +623,12 @@
   const TECH_R = 0.24;
   // a dog turning in place swings its corners out 0.49 m: it holds the turn while Nic is closer than that plus his body and a little room
   const SWING = 0.85;
-  // how far Nic's body is from the nearest dog on the floor (finished dogs and RD-01)
+  // how far Nic's body is from the nearest dog on the floor (finished dogs and the robot dog)
   function techGap(w, x, z) { let m = 9; w.pdogs.forEach(o => { if (o.y < 0.8) m = Math.min(m, rectGap(o, x, z)); }); return Math.min(m, rectGap(w.dog, x, z)) - TECH_R; }
   // spots where Nic's walkways cross dog walkways: whoever is in first goes, the other waits at the edge (no one waits inside)
   const XING = [
     { x0: 4.3, x1: 5.8, z0: 1.9, z1: 2.95 },   // ST5 and BF walkways across the new-hire aisle (stops short of a dog turning in the last slot)
-    { x0: -7.5, x1: -6.25, z0: 2.62, z1: 3.35 }, // Nic's ST1 walkway across RD-01's path behind the spot
+    { x0: -7.5, x1: -6.25, z0: 2.62, z1: 3.35 }, // Nic's ST1 walkway across the robot dog's path behind the spot
     { x0: -3.9, x1: -3.0, z0: 2.1, z1: 3.3 }   // gate A walkway next to the start pedestal
   ];
   const dogBox = (x, z, ry) => { const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)), ex = s * 0.42 + c * 0.25, ez = c * 0.42 + s * 0.25; return [x - ex, x + ex, z - ez, z + ez]; };
@@ -639,7 +639,7 @@
   function dogMay(w, x, z, ry, nx, nz, nry) { const a = dogBox(x, z, ry), b = dogBox(nx, nz, nry), t = techBox(w.tech.x, w.tech.z); return !XING.some(Z => inX(Z, b) && !inX(Z, a) && inX(Z, t)); }
   // may Nic step to (nx, nz)? Not into a crossing a dog is in.
   function techMay(w, nx, nz) { const a = techBox(w.tech.x, w.tech.z), b = techBox(nx, nz), ds = floorDogs(w); return !XING.some(Z => inX(Z, b) && !inX(Z, a) && ds.some(o => inX(Z, dogBox(o.x, o.z, o.ry)))); }
-  // free distance in front of a dog to Nic (RD-01 uses it too)
+  // free distance in front of a dog to Nic (the robot dog uses it too)
   function techAhead(d, t) { const hx = Math.sin(d.ry), hz = Math.cos(d.ry), rx = t.x - d.x, rz = t.z - d.z, f = rx * hx + rz * hz; return f > 0 && Math.abs(rx * hz - rz * hx) < 0.3 + TECH_R ? f - TECH_R : 9; }
   function clearAhead(w, d) {
     const hx = Math.sin(d.ry), hz = Math.cos(d.ry); let m = 9;
@@ -959,7 +959,7 @@
     const z = INSIDE[dest];
     if (z) {
       const Z = w.zones[z];
-      if (!(Z.lock && Z.tag && !Z.disc && Z.airP < 5)) return { ok: false, why: `Zone ${z} is not locked out. Disconnect off, lock, tag and air dumped first.` };
+      if (!(Z.lock && Z.tag && !Z.disc && Z.airP < 5)) return { ok: false, why: `Zone ${z} isn\'t locked out. Turn the disconnect off, then lock, tag and dump the air first.` };
       if (Z.gate) return { ok: false, why: `Zone ${z} gate is shut. Open it at the gate.` };
     }
     if (t.spot === dest) return { ok: true };
