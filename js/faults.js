@@ -83,14 +83,14 @@
     const p = IO.byDev[dev]; if (!p) return 'Nothing there.';
     if (p.dir === 'O') return `${p.dev}: ${p.desc}. Output is ${w.out[p.tag] ? 'ON' : 'off'} right now.`;
     const v = w.chain[p.tag], L = w.links[p.tag];
-    const leds = !L.sensor ? 'No LEDs lit at all, not even the power LED.' :
+    const leds = !L.sensor ? 'No LEDs lit at all, not even the power LED. The body is scorched and split.' :
       (v.power ? 'Green power LED on. ' : 'No power LED. ') + (v.sensorOut ? 'Amber output LED ON.' : 'Amber output LED off.');
     let face = '';
     if (p.kind === 'pe') face = L.dirty ? ' Lens has a thick film of grinding dust on it.' : ' Lens is clean.';
     else if (p.kind === 'px') face = L.dirty ? ' Face is crusted with weld spatter.' : ' Face is clean.';
     let tgt = '';
     if (p.kind === 'px' || p.kind === 'pe') tgt = ' ' + targetText(w, p);
-    const plug = L.cable ? ' Cable plugged in and locked, no visible damage at the plug.' : ' Cable jacket is crushed flat about 30 cm back from the plug, near the bracket edge.';
+    const plug = L.cable ? ' Cable plugged in and locked, no visible damage at the plug.' : ' The cable is cut in two partway back to the junction box, bare copper on both ends.';
     return `${p.dev} (${p.tag}). ${leds}${face}${tgt}${p.kind === 'px' || p.kind === 'pe' ? plug : ''}`;
   }
   function targetText(w, p) {
@@ -132,6 +132,10 @@
     const warn = high && plc && !dogClear(w, plc) ? ' The robot dog is still working this nest, so hold the dog before reaching in.' : '';
     return 'Load nest. ' + parts.join('. ') + '.' + warn;
   }
+  function lookBox(w, drop) {
+    const bad = IO.points.filter(p => p.drop === drop && p.dir === 'I' && w.links[p.tag].looseSig);
+    return `I/O box ${drop[1]} terminals. ` + (bad.length ? bad.map(p => `The screw on ${p.tb} is backed out and wire ${p.wire} is hanging loose. That\'s ${p.dev}.`).join(' ') : 'Every screw is tight and every wire is in its slot.');
+  }
   function lookWeldNest(w) {
     const b = 1 - Line.ttFront(w), n = w.tt.sides[b].filter(Boolean).length;
     return `Weld side nest: ${n ? n + ' legs in it' : 'empty'}. Spatter on the nest plate and the sensor bracket.`;
@@ -150,22 +154,22 @@
       hints: ['Start was pressed, but the table never turned. Look at the load nest.', 'Check which seated sensor is off on the Sequence or I/O tab, then look at the nest from the load side.', 'Hold the dog, reseat the leg that\'s sitting high, then reset.'] },
     bumpy: { name: 'Leg shifted on the conveyor', where: 'ST4', apply(w, r) { w.pending.bumpy = { r: r() }; return {}; },
       fixed: w => !w.pending.bumpy && !w.pallets.some(p => p.slots.some(g => g && g.shifted)),
-      hints: ['ST4 didn\'t like that pallet. Something\'s off with the legs on it.', 'Find which pallet leg sensor is off, then go look at the pallet. It\'s inside zone B.', 'Lock out zone B, reseat the leg on its V-block, come out, reset and start.'] },
+      hints: ['ST4 didn\'t like that pallet. Something\'s off with the legs on it.', 'Find which pallet leg sensor is off, then go look at the pallet. It\'s inside zone B.', 'Open gate B, put your lock on it, reseat the leg on its V-block, come out, reset and start.'] },
     spatter: { name: 'Spatter on the weld nest sensor', where: 'ST2', apply(w) { w.links.ST2_Nest_PX.dirty = 1; return { tag: 'ST2_Nest_PX' }; },
       fixed: w => !w.links.ST2_Nest_PX.dirty,
-      hints: ['The weld nest says it still has a part, but Robot arm 3 took them all.', 'The weld nest sensor is on with nothing there. Go look at it. It\'s inside zone A.', 'Lock out zone A and clean the weld nest sensor.'] },
+      hints: ['The weld nest says it still has a part, but Robot arm 3 took them all.', 'The weld nest sensor is on with nothing there. Go look at it. It\'s inside zone A.', 'Open gate A, put your lock on it and clean the weld nest sensor.'] },
     dustPE: { name: 'Dusty photo eye', where: 'PE', apply(w) { w.links.CV_PE_Mid.dirty = 1; return { tag: 'CV_PE_Mid' }; },
       fixed: w => !w.links.CV_PE_Mid.dirty,
-      hints: ['The conveyor stopped on a jam but nothing looks jammed.', 'The conveyor eye reads blocked. You can look at it from between the zones, no lockout needed.', 'Clean the conveyor eye\'s lens, then reset and start.'] },
+      hints: ['The conveyor stopped on a jam but nothing looks jammed.', 'The conveyor eye reads blocked. You can look at it from between the zones, no lock needed.', 'Clean the conveyor eye\'s lens, then reset and start.'] },
     looseTerm: { name: 'Loose terminal', where: 'IO', apply(w, r) { const tag = pick(IO.NOT_MADE, r); w.links[tag].looseSig = 1; return { tag }; },
       fixed: (w, c) => !w.links[c.tag].looseSig,
       hints: ['An input never came on. The sensor might be fine.', 'Compare the sensor LED with the module LED on the I/O tab. If the sensor is on and the module is off, the problem is between them.', 'Meter the terminal at the I/O box and tighten the loose one.'] },
     brokenCable: { name: 'Broken sensor cable', where: 'field', apply(w, r) { const tag = pick(IO.NOT_MADE, r); w.links[tag].cable = 0; return { tag }; },
       fixed: (w, c) => !!w.links[c.tag].cable,
-      hints: ['An input never came on and the sensor shows no LEDs.', 'Meter the sensor plug. If the supply is there at the terminal but missing at the plug, it\'s the cable.', 'Replace the cable. Lock out first if the sensor is inside a fence.'] },
+      hints: ['An input never came on and the sensor shows no LEDs.', 'Meter the sensor plug. If the supply is there at the terminal but missing at the plug, it\'s the cable.', 'Replace the cable. If the sensor is inside a fence, open the gate and lock it first.'] },
     deadSensor: { name: 'Dead sensor', where: 'field', apply(w, r) { const tag = pick(IO.NOT_MADE, r); w.links[tag].sensor = 0; return { tag }; },
       fixed: (w, c) => !!w.links[c.tag].sensor,
-      hints: ['An input never came on even though the part is right there.', 'Look at the sensor, then meter its plug. If the plug has good supply and the sensor still has no LEDs, the sensor is dead.', 'Replace the sensor. Lock out first if it\'s inside a fence.'] }
+      hints: ['An input never came on even though the part is right there.', 'Look at the sensor, then meter its plug. If the plug has good supply and the sensor still has no LEDs, the sensor is dead.', 'Replace the sensor. If it\'s inside a fence, open the gate and lock it first.'] }
   };
 
   // ---------- tech actions ----------
@@ -176,7 +180,8 @@
   function dogClear(w, plc) {
     const d = w.dog;
     // held between moves, or held while it stands waiting (a wait is not a move, its arm is stowed)
-    if (plc.v.HMI_DogHold && (!d.cur || d.cur.t === 'wait')) return true;
+    // (or the line is stopped by an open gate: the dog is dead still and stays that way until START)
+    if (plc.v.HMI_DogHold && (!d.cur || d.cur.t === 'wait' || w.halt)) return true;
     return d.x < -8.4; // at the rack or the charger
   }
   function actions(w, plc) {
@@ -206,38 +211,30 @@
       if (p.kind !== 'lc') add('sensor:' + p.dev, `Replace ${p.dev}`, p.dev, !busy, 'Busy');
     });
     if (s === 'ZA_IO' || s === 'ZB_IO') {
+      add('look:' + s, 'Look at the terminals', 'Look', !busy, 'Busy');
       const drop = s.slice(0, 2);
       IO.points.filter(p => p.drop === drop && p.dir === 'I').forEach(p => {
         add('metertb:' + p.tag, `Meter ${p.tb}`, p.dev + ' ' + p.tag, !busy, 'Busy');
         add('tighten:' + p.tag, `Tighten ${p.tb}`, p.dev + ' ' + p.tag, !busy, 'Busy');
       });
     }
+    // nic's plant: open the gate (the whole line stops), hang your lock on it, go in. Coming out: lock off, shut it.
     ['A', 'B'].forEach(z => {
+      if (s !== 'GATE_' + z) return;
       const Zz = Z[z];
-      if (s === 'LOTO_' + z) {
-        add(`loto:${z}:disc_off`, 'Turn the disconnect OFF', 'Lock out', Zz.disc && !busy, Zz.disc ? 'Busy' : 'Already off');
-        add(`loto:${z}:lock_on`, 'Put my lock on', 'Lock out', !Zz.disc && !Zz.lock && !busy, Zz.disc ? 'Disconnect has to be off first' : 'Lock already on');
-        add(`loto:${z}:tag_on`, 'Hang my tag', 'Lock out', Zz.lock && !Zz.tag && !busy, !Zz.lock ? 'Lock goes on first' : 'Tag already on');
-        add(`loto:${z}:air_dump`, 'Dump the air', 'Lock out', !Zz.disc && Zz.air && !busy, Zz.disc ? 'Disconnect off first' : 'Air already dumped');
-        add(`loto:${z}:try`, 'Try start (prove nothing moves)', 'Lock out', !Zz.disc && Zz.lock && Zz.tag && !Zz.air && !busy, 'Lock, tag and dump the air first');
-        add(`loto:${z}:tag_off`, 'Take my tag off', 'Restore', Zz.tag && Zz.gate && !busy, !Zz.gate ? 'Shut the gate first' : 'No tag on');
-        add(`loto:${z}:lock_off`, 'Take my lock off', 'Restore', Zz.lock && !Zz.tag && Zz.gate && !busy, !Zz.gate ? 'Shut the gate first' : Zz.tag ? 'Tag comes off first' : 'No lock on');
-        add(`loto:${z}:air_on`, 'Turn the air back on', 'Restore', !Zz.air && !Zz.lock && !busy, Zz.lock ? 'Lock comes off first' : 'Air is on');
-        add(`loto:${z}:disc_on`, 'Turn the disconnect ON', 'Restore', !Zz.disc && !Zz.lock && Zz.gate && !busy, Zz.lock ? 'Lock comes off first' : 'Already on');
-      }
-      if (s === 'GATE_' + z) {
-        add(`gate:${z}:open`, 'Open the gate', 'Gate', Zz.gate && !busy, 'Gate is open');
-        add(`gate:${z}:close`, 'Shut the gate', 'Gate', !Zz.gate && !busy, 'Gate is shut');
-      }
+      add(`gate:${z}:open`, 'Open the gate', 'Gate', Zz.gate && !busy, 'Gate is open');
+      add(`gate:${z}:lock_on`, 'Put my lock on the gate', 'Gate', !Zz.gate && !Zz.lock && !busy, Zz.gate ? 'Open the gate first' : 'Lock already on');
+      add(`gate:${z}:lock_off`, 'Take my lock off', 'Gate', Zz.lock && !busy, 'No lock on');
+      add(`gate:${z}:close`, 'Shut the gate', 'Gate', !Zz.gate && !Zz.lock && !busy, Zz.gate ? 'Gate is shut' : 'Take your lock off first');
     });
     return A;
   }
-  function note(w, text) { (w.notes = w.notes || []).push({ t: w.t, text }); if (w.notes.length > 200) w.notes.shift(); return text; }
+  function note(w, text) { (w.notes = w.notes || []).push({ t: w.clock == null ? w.t : w.clock, text }); if (w.notes.length > 200) w.notes.shift(); return text; }
   function swap(w, what) { w.counters.swaps++; note(w, `${what} swapped, but the old one was fine.`); }
   // how long each job takes Nic (sim seconds). Round 4 cut these about in half and gave each its own moves.
-  const TIMES = { look: 1.5, meter: 3, metertb: 3, clean: 4, tighten: 3, reseat10: 3, reseat40: 3, cable: 12, sensor: 10, loto: 1.5, gate: 1.2, holddog: 1, releasedog: 1, press10: 1 };
+  const TIMES = { look: 1.5, meter: 3, metertb: 3, clean: 4, tighten: 3, reseat10: 3, reseat40: 3, cable: 12, sensor: 10, lock: 1.5, gate: 1.2, holddog: 1, releasedog: 1, press10: 1 };
   // which set of moves scene.js plays for each job
-  const ANIM = { look: 'look', meter: 'meter', metertb: 'meter', clean: 'clean', tighten: 'tighten', reseat10: 'reseat', reseat40: 'reseat', cable: 'cable', sensor: 'sensor', holddog: 'press', releasedog: 'press', press10: 'press', loto: 'loto', gate: 'gate' };
+  const ANIM = { look: 'look', meter: 'meter', metertb: 'meter', clean: 'clean', tighten: 'tighten', reseat10: 'reseat', reseat40: 'reseat', cable: 'cable', sensor: 'sensor', holddog: 'press', releasedog: 'press', press10: 'press', gate: 'gate' };
   function doAction(w, plc, id) {
     const a = actions(w, plc).find(x => x.id === id);
     if (!a) return { ok: false, msg: 'Not here.' };
@@ -251,6 +248,7 @@
         return T(TM.look, () => {
           let txt;
           if (arg === 'nest') txt = lookNest(w, plc);
+          else if (arg === 'ZA_IO' || arg === 'ZB_IO') txt = lookBox(w, arg.slice(0, 2));
           else if (arg === 'weldnest') txt = lookWeldNest(w);
           else if (arg === 'pal30') txt = lookPallet(w, w.L.CV.s30, 'the ST3 stop');
           else if (arg === 'pal40') txt = lookPallet(w, w.L.CV.s40, 'the ST4 stop');
@@ -261,7 +259,7 @@
       case 'metertb': return T(TM.metertb, () => note(w, meterTB(w, arg).join('. ') + '.'));
       case 'clean': return T(TM.clean, () => { const L = w.links[P.tag]; note(w, L.dirty ? `Cleaned ${arg}. It was caked up.` : `Wiped ${arg}. It was already clean.`); L.dirty = 0; });
       case 'tighten': return T(TM.tighten, () => { const L = w.links[arg]; note(w, L.looseSig ? `Tightened ${IO.byTag[arg].tb}. The wire was loose, and it\'s tight now.` : `Checked ${IO.byTag[arg].tb}. Already tight.`); L.looseSig = 0; });
-      case 'cable': return T(TM.cable, () => { const L = w.links[P.tag]; if (L.cable) swap(w, `${arg} cable`); else note(w, `Replaced the ${arg} cable. The old one was crushed.`); L.cable = 1; });
+      case 'cable': return T(TM.cable, () => { const L = w.links[P.tag]; if (L.cable) swap(w, `${arg} cable`); else note(w, `Replaced the ${arg} cable. The old one was cut in two.`); L.cable = 1; });
       case 'sensor': return T(TM.sensor, () => { const L = w.links[P.tag]; if (L.sensor && !L.dirty) swap(w, arg); else note(w, `Replaced ${arg} and set the gap.`); L.sensor = 1; L.dirty = 0; });
       case 'reseat10': return T(TM.reseat10, () => {
         const f = Line.ttFront(w), k = Line.slotAtX(w, f, w.L.TT.x + w.L.SLOT[+arg]), g = w.tt.sides[f][k];
@@ -276,38 +274,18 @@
       case 'holddog': return T(TM.holddog, () => { plc.v.HMI_DogHold = 1; note(w, 'Hit HOLD DOG. The robot dog stops once it finishes what it\'s doing.'); });
       case 'releasedog': return T(TM.releasedog, () => { plc.v.HMI_DogHold = 0; note(w, 'Released the robot dog. It goes back to work.'); });
       case 'press10': return T(TM.press10, () => { w.press.ST1_L = 1; w.press.ST1_R = 1; setTimeoutSim(w, 0.6, () => { delete w.press.ST1_L; delete w.press.ST1_R; }); });
-      case 'loto': return T(TM.loto, () => lotoStep(w, plc, arg, arg2));
-      case 'gate': return T(TM.gate, () => gateStep(w, plc, arg, arg2));
+      case 'gate': return /lock/.test(arg2) ? T(TM.lock, () => gateStep(w, arg, arg2), { anim: 'lock' }) : T(TM.gate, () => gateStep(w, arg, arg2));
     }
     return { ok: false, msg: 'Unknown action' };
   }
   function setTimeoutSim(w, d, fn) { (w.timers = w.timers || []).push({ at: w.t + d, fn }); }
-  function lotoStep(w, plc, z, s) {
+  function gateStep(w, z, s) {
     const Z = w.zones[z];
     switch (s) {
-      case 'disc_off': Z.disc = 0; Z.tried = 0; note(w, `Zone ${z} disconnect OFF.`); break;
-      case 'lock_on': Z.lock = 1; Z.lockedAt = w.t; note(w, `My lock is on zone ${z}.`); break;
-      case 'tag_on': Z.tag = 1; note(w, `Tag hung on zone ${z}.`); break;
-      case 'air_dump': Z.air = 0; note(w, `Zone ${z} air dumped. Gauge bleeding down.`); break;
-      case 'try': Z.tried = 1; Line.press(w, plc, 'HMI_Start'); note(w, `Tried to start zone ${z}. Nothing moved, the stack light stayed dark. Good.`); break;
-      case 'tag_off': Z.tag = 0; note(w, `Tag off zone ${z}.`); break;
-      case 'lock_off': Z.lock = 0; note(w, `Lock off zone ${z}.`); break;
-      case 'air_on': Z.air = 1; note(w, `Zone ${z} air back on.`); break;
-      case 'disc_on': Z.disc = 1; note(w, `Zone ${z} disconnect ON. Reset and start from the HMI.`); break;
-    }
-  }
-  function gateStep(w, plc, z, s) {
-    const Z = w.zones[z];
-    if (s === 'open') {
-      const safe = !Z.disc && Z.lock && Z.tag && Z.airP < 5;
-      if (!safe) {
-        w.counters.violations++;
-        note(w, `Opened the zone ${z} gate without a full lockout. The safety relay dropped the zone. That\'s a LOTO violation.`);
-      } else if (!Z.tried && !Z.triedCounted) { w.counters.trySkips++; Z.triedCounted = 1; note(w, `Went in without trying to start zone ${z} first.`); }
-      Z.gate = 0;
-    } else {
-      if (Line.INSIDE[w.tech.spot] === z) return note(w, 'Can\'t shut the gate from inside.');
-      Z.gate = 1; Z.triedCounted = 0; note(w, `Zone ${z} gate shut.`);
+      case 'open': Z.gate = 0; note(w, `Opened the zone ${z} gate. The whole line stopped.`); break;
+      case 'lock_on': Z.lock = 1; note(w, `My lock is on the zone ${z} gate. Nobody can shut it or start the line while I\'m in there.`); break;
+      case 'lock_off': Z.lock = 0; note(w, `Took my lock off the zone ${z} gate.`); break;
+      case 'close': Z.gate = 1; note(w, `Shut the zone ${z} gate. Reset and start to get the line going.`); break;
     }
   }
   function tick(w) {
@@ -317,7 +295,7 @@
 
   // ---------- the next right step (drives the hint glow) ----------
   // Works the oldest fault whose alarm is up, then puts everything back: zones restored, dog released, reset, start.
-  // Returns null when there is nothing to do, or one of {spot}, {act}, {hmi: 'stop'|'hold'|'reset'|'start'}, {wait}.
+  // Returns null when there is nothing to do, or one of {spot}, {act}, {hmi: 'hold'|'reset'|'start'}, {wait}.
   function fixFor(w, plc, c) {
     const P = c.tag && IO.byTag[c.tag];
     switch (c.type) {
@@ -339,78 +317,51 @@
     }
     return null;
   }
-  function lockoutStep(w, plc, z) {
-    const Z = w.zones[z], t = w.tech;
-    const ready = !Z.disc && Z.lock && Z.tag && !Z.air && Z.tried;
-    if (!ready) {
-      if (plc.v.Line_Auto) return { hmi: 'stop' };
-      if (t.spot !== 'LOTO_' + z) return { spot: 'LOTO_' + z };
-      if (Z.disc) return { act: `loto:${z}:disc_off` };
-      if (!Z.lock) return { act: `loto:${z}:lock_on` };
-      if (!Z.tag) return { act: `loto:${z}:tag_on` };
-      if (Z.air) return { act: `loto:${z}:air_dump` };
-      return { act: `loto:${z}:try` };
-    }
-    if (Z.gate) {
-      if (t.spot !== 'GATE_' + z) return { spot: 'GATE_' + z };
-      if (Z.airP >= 5) return { wait: 'air' };
-      return { act: `gate:${z}:open` };
-    }
-    return null;
+  function lockoutStep(w, z) {
+    const Z = w.zones[z], at = w.tech.spot === 'GATE_' + z;
+    if (!Z.gate && Z.lock) return null;
+    if (!at) return { spot: 'GATE_' + z };
+    return { act: `gate:${z}:${Z.gate ? 'open' : 'lock_on'}` };
   }
-  function restoreStep(w, plc, z) {
-    const Z = w.zones[z], t = w.tech;
-    if (!Z.gate) { if (t.spot !== 'GATE_' + z) return { spot: 'GATE_' + z }; return { act: `gate:${z}:close` }; }
-    if (Z.tag || Z.lock || !Z.air || !Z.disc) {
-      if (t.spot !== 'LOTO_' + z) return { spot: 'LOTO_' + z };
-      if (Z.tag) return { act: `loto:${z}:tag_off` };
-      if (Z.lock) return { act: `loto:${z}:lock_off` };
-      if (!Z.air) return { act: `loto:${z}:air_on` };
-      return { act: `loto:${z}:disc_on` };
-    }
-    return null;
+  function restoreStep(w, z) {
+    const Z = w.zones[z];
+    if (Z.gate) return null;
+    if (w.tech.spot !== 'GATE_' + z) return { spot: 'GATE_' + z };
+    return { act: `gate:${z}:${Z.lock ? 'lock_off' : 'close'}` };
   }
   function nextStep(w, plc, game) {
     if (!game) return null;
     const t = w.tech;
-    const c = game.causes.find(x => !x.fixedAt && x.alarmAt && !TYPES[x.type].fixed(w, x));
-    if (c) {
-      const f = fixFor(w, plc, c); if (!f) return null;
-      // round 8: the part with the problem is not at its spot yet (two faults at once can leave it parked up the line).
-      // Locking out would only freeze it where it is, so get the line moving and let it come around first.
-      if (!f.act && !f.dog) {
-        for (const z of ['A', 'B']) { const s = restoreStep(w, plc, z); if (s) return s; }
-        if (plc.v.HMI_DogHold) return { hmi: 'hold' };
-        if (plc.v.Any_Alarm) return { hmi: 'reset' };
-        if (!plc.v.Line_Auto) return { hmi: 'start' };
-        return { wait: 'part' };
-      }
-      if (f.zone) { const s = lockoutStep(w, plc, f.zone); if (s) return s; }
+    // everything that isn't the fix itself: gates shut (except the one this fix needs), dog working, alarms cleared, line running
+    const gates = but => { for (const z of ['A', 'B']) { const s = z !== but && restoreStep(w, z); if (s) return s; } return null; };
+    const run = () => gates() || (plc.v.HMI_DogHold ? { hmi: 'hold' } : plc.v.Any_Alarm ? { hmi: 'reset' } : !plc.v.Line_Auto ? { hmi: 'start' } : null);
+    const open = game.causes.filter(x => !x.fixedAt && x.alarmAt && !TYPES[x.type].fixed(w, x)).map(x => fixFor(w, plc, x)).filter(Boolean);
+    // round 11: work the first fault that can be fixed right now. If the bad part isn't at its spot yet, stopping the line or
+    // holding the dog only keeps it away (hold the dog, release the dog, around and around), so run the line and let it come.
+    const f = open.find(x => x.act);
+    if (!f && open.length) return run() || { wait: 'part' };
+    if (f) {
+      const s = gates(f.zone) || (f.zone && lockoutStep(w, f.zone)); if (s) return s;
       if (f.dog) {
         if (!plc.v.HMI_DogHold) return t.spot === 'ST1' ? { act: 'holddog' } : { spot: 'ST1' };
         if (t.spot !== 'ST1') return { spot: 'ST1' };
         if (!dogClear(w, plc)) return { wait: 'dog' };
       }
-      if (t.spot !== f.spot) return { spot: f.spot };
-      return f.act ? { act: f.act } : { wait: 'part' };
+      return t.spot !== f.spot ? { spot: f.spot } : { act: f.act };
     }
     // a fault that is fixed but not yet counted, or one whose alarm is not up yet: nothing to point at
     if (game.causes.some(x => !x.fixedAt && x.alarmAt)) return { wait: 'check' };
-    for (const z of ['A', 'B']) { const s = restoreStep(w, plc, z); if (s) return s; }
-    if (plc.v.HMI_DogHold) return { hmi: 'hold' };
-    if (plc.v.Any_Alarm) return { hmi: 'reset' };
-    if (!plc.v.Line_Auto && game.causes.length) return { hmi: 'start' };
-    return null;
+    return game.causes.length ? run() : gates() || (plc.v.HMI_DogHold ? { hmi: 'hold' } : plc.v.Any_Alarm ? { hmi: 'reset' } : null);
   }
 
   // ---------- the shift game ----------
-  // Shift difficulty. lo to hi: seconds between faults. stack: how many can be open at once.
-  // pool: which faults can show up (null = all of them). Every shift is 15 sim minutes.
+  // Shift difficulty. lo to hi: seconds between faults. stack: the odds, each time a fault is due while one is still open, that it hits anyway (never more than two).
+  // pool: which faults can show up (null = all of them). Every shift is 15 minutes. All of it runs on w.clock, which the speed buttons don't touch.
   const SHIFT_MIN = 15;
   const DIFF = {
-    easy: { lo: 90, hi: 180, stack: 1, pool: ['misload', 'spatter', 'dustPE'] },
-    hard: { lo: 60, hi: 120, stack: 1, pool: ['misload', 'bumpy', 'spatter', 'dustPE', 'looseTerm'], noRepeat: true },
-    legendary: { lo: 40, hi: 80, stack: 2, pool: null, spread: true }
+    easy: { lo: 90, hi: 180, stack: 0.05, pool: ['misload', 'spatter', 'dustPE'] },
+    hard: { lo: 60, hi: 120, stack: 0.12, pool: ['misload', 'bumpy', 'spatter', 'dustPE', 'looseTerm'], noRepeat: true },
+    legendary: { lo: 40, hi: 80, stack: 0.25, pool: null, spread: true }
   };
   const OLD_DIFF = { normal: 'hard', rough: 'legendary' };
   // fast-fix bonus, best first. Solve time is alarm to line back in auto.
@@ -419,6 +370,7 @@
     constructor(w, plc, o) {
       o = o || {};
       this.w = w; this.plc = plc;
+      if (w.clock == null) w.clock = w.t;
       this.mode = o.mode || 'free';
       this.diff = DIFF[o.diff] ? o.diff : OLD_DIFF[o.diff] || 'hard';
       this.code = o.code || String(Math.floor(Math.random() * 90000) + 10000);
@@ -426,15 +378,15 @@
       this.picked = [];
       this.r = rngFrom(this.code);
       this.causes = []; this.reacts = []; this.alarmLog = []; this.active = {}; this.firstOut = null;
-      this.downtime = 0; this.hints = 0; this.t0 = w.t; this.over = false; this.builtAt0 = w.counters.built;
-      this.next = this.mode === 'shift' ? w.t + 45 + this.r() * 30 : Infinity;
-      w.faultHit = (type) => { const c = this.causes.find(x => x.type === type && !x.hitAt); if (c) c.hitAt = w.t; };
+      this.downtime = 0; this.hints = 0; this.t0 = w.clock; this.over = false; this.builtAt0 = w.counters.built;
+      this.next = this.mode === 'shift' ? w.clock + 45 + this.r() * 30 : Infinity;
+      w.faultHit = (type) => { const c = this.causes.find(x => x.type === type && !x.hitAt); if (c) c.hitAt = w.clock; };
       if (this.mode === 'practice' && o.fault) this.inject(o.fault);
     }
     inject(type) {
       const T = TYPES[type]; if (!T) return null;
       const info = T.apply(this.w, this.r);
-      const c = Object.assign({ type, name: T.name, at: this.w.t, fixedAt: null, alarmAt: null, hint: 0 }, info);
+      const c = Object.assign({ type, name: T.name, at: this.w.clock, fixedAt: null, alarmAt: null, hint: 0 }, info);
       this.causes.push(c);
       return c;
     }
@@ -456,8 +408,10 @@
       this.picked.push(k);
       return k;
     }
-    step(dt) {
-      const w = this.w, plc = this.plc;
+    // dt: sim seconds. real: seconds on the player's own clock, less than dt when the speed is turned up
+    step(dt, real) {
+      const w = this.w, plc = this.plc; real = real == null ? dt : real;
+      w.clock += real;
       tick(w);
       // alarms: rising edges into the log, first out
       const tags = Object.keys(plc.v).filter(k => k.startsWith('ALM_') && plc.prog.tags[k] && plc.prog.tags[k].type === 'BOOL');
@@ -466,32 +420,34 @@
         if (on && !was) {
           const st = k.split('_')[1];
           const stepTag = plc.prog.tags[st + '_Step'] ? st + '_Step' : null;
-          const rb = /^ALM_([RGB]\d)$/.exec(k);
-          const e = { id: this.alarmLog.length + 1, tag: k, text: plc.prog.tags[k].desc || k, station: st, t: w.t, step: stepTag ? plc.v[stepTag] : null,
+          const rb = /^ALM_(Arm\d)$/.exec(k);
+          const e = { id: this.alarmLog.length + 1, tag: k, text: plc.prog.tags[k].desc || k, station: st, t: w.clock, step: stepTag ? plc.v[stepTag] : null,
             robot: rb && w.rob[rb[1]] ? w.rob[rb[1]].msg : '', ack: false, cleared: null, first: !Object.keys(this.active).length };
           if (e.first) this.firstOut = e;
           this.alarmLog.push(e); this.active[k] = e;
-          this.causes.forEach(c => { if (!c.fixedAt && !c.alarmAt) c.alarmAt = w.t; });
-        } else if (!on && was) { this.active[k].cleared = w.t; delete this.active[k]; if (!Object.keys(this.active).length) this.firstOut = null; }
+          // an alarm counts for every open fault that could have caused it. Not the gate alarm Nic makes himself, and not a leg
+          // that hasn't gone bad yet: that used to start the clock early and send the hints after a leg that wasn't there
+          if (!/_Gate$/.test(k)) this.causes.forEach(c => { if (!c.fixedAt && !c.alarmAt && !w.pending[c.type]) c.alarmAt = w.clock; });
+        } else if (!on && was) { this.active[k].cleared = w.clock; delete this.active[k]; if (!Object.keys(this.active).length) this.firstOut = null; }
       });
       // causes fixed?
-      this.causes.forEach(c => { if (!c.fixedAt && TYPES[c.type].fixed(w, c)) c.fixedAt = w.t; });
+      this.causes.forEach(c => { if (!c.fixedAt && TYPES[c.type].fixed(w, c)) c.fixedAt = w.clock; });
       // solve time: from the alarm (or the fault, if it never alarmed) to the line back in auto with no alarms.
       // Under 30, 60 or 90 s earns a bonus and a thumbs up from the Maintenance Group Lead. Slower than that is a thumbs down.
       if (plc.v.Line_Auto && !plc.v.Any_Alarm && !this.over) this.causes.forEach(c => {
         if (!c.fixedAt || c.solve != null) return;
-        c.solve = w.t - (c.alarmAt != null ? c.alarmAt : c.at);
+        c.solve = w.clock - (c.alarmAt != null ? c.alarmAt : c.at);
         const B = BONUS.find(b => c.solve < b.s);
         c.bonus = B ? B.pts : 0; c.tier = B ? B.name : '';
         this.reacts.push({ good: !!B, solve: c.solve, pts: this.mode === 'shift' ? c.bonus : 0, tier: c.tier, name: c.name });
       });
       if (this.mode !== 'shift' || this.over) return;
-      const el = w.t - this.t0;
-      if (el > 10 && (!plc.v.Line_Auto || plc.v.Any_Alarm)) this.downtime += dt;
-      if (w.t >= this.next) {
+      const el = w.clock - this.t0;
+      if (el > 10 && (!plc.v.Line_Auto || plc.v.Any_Alarm)) this.downtime += real;
+      if (w.clock >= this.next) {
         const open = this.openCauses().length, D = DIFF[this.diff];
-        if (open < D.stack && plc.v.Line_Auto) this.inject(this.pickType());
-        this.next = w.t + this.nextGap();
+        if (open ? open < 2 && this.r() < D.stack : plc.v.Line_Auto) this.inject(this.pickType());
+        this.next = w.clock + this.nextGap();
       }
       if (el >= this.lengthS) this.over = true;
     }
@@ -511,8 +467,6 @@
         ['Downtime (s)', Math.round(this.downtime), -Math.round(this.downtime)],
         ...BONUS.map(b => { const n = this.causes.filter(c => c.tier === b.name).length; return [b.name + 'es (under ' + b.s + ' s)', n, n * b.pts]; }),
         ['Good parts swapped', C.swaps, -40 * C.swaps],
-        ['Went in without a try start', C.trySkips, -50 * C.trySkips],
-        ['LOTO violations', C.violations, -150 * C.violations],
         ['Forces on', forces, -50 * forces],
         ['Hints used', this.hints, -15 * this.hints]
       ];

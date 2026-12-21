@@ -53,7 +53,7 @@
       // so dogs and arms move every frame instead of hopping 20 times a second
       acc += dt * speed;
       const n = Math.min(50, Math.ceil(acc / 0.05 - 1e-9));
-      if (n > 0) { const h = Math.min(0.05, acc / n); for (let i = 0; i < n; i++) { Line.step(w, plc, h); game.step(h); } acc = Math.max(0, acc - n * h); if (acc > 0.05) acc = 0; }
+      if (n > 0) { const h = Math.min(0.05, acc / n); for (let i = 0; i < n; i++) { Line.step(w, plc, h); game.step(h, dt / n); } acc = Math.max(0, acc - n * h); if (acc > 0.05) acc = 0; }
     }
     if (DOG.Scene && DOG.Scene.ok) DOG.Scene.frame(paused ? 0 : dt * speed, dt, w, plc);
     if (now - uiAt > 200) { uiAt = now; refresh(); }
@@ -96,7 +96,7 @@
   }
   const build = {}, live = {};
   function refresh() {
-    foot(); strip();
+    foot(); strip(); lookText();
     // the Maintenance Group Lead reacts to each fix once the line is back up: thumbs up with a bonus, thumbs down if it took too long
     if (game.reacts && game.reacts.length) {
       const R = game.reacts.splice(0), r = R[R.length - 1];
@@ -122,7 +122,7 @@
     $('cTech').innerHTML = 'Nic <b>' + esc(nm(t.act ? t.act.label + ' ' + Math.ceil(t.busy) + 's' : t.path.length ? 'walking to ' + spotName(t.dest) : 'at ' + spotName(t.spot))) + '</b>';
     $('forcedBar').classList.toggle('on', Object.keys(plc.forces).length > 0);
   }
-  const SPOT_NAMES = { BENCH: 'the bench', PANEL: 'the main panel', ST1: 'ST1 load side', LOTO_A: 'zone A LOTO point', GATE_A: 'zone A gate', ZA_IO: 'I/O box A', IN_A: 'inside zone A', ST2: 'the weld nest (inside A)', ST3: 'the ST3 stop (inside A)', PE: 'the conveyor eye', ZB_IO: 'I/O box B', LOTO_B: 'zone B LOTO point', GATE_B: 'zone B gate', IN_B: 'inside zone B', ST4: 'the marriage nest (inside B)', ST5: 'the ST5 test pad', BF: 'the bolt feeders' };
+  const SPOT_NAMES = { BENCH: 'the bench', PANEL: 'the main panel', ST1: 'ST1 load side', LOTO_A: 'the zone A power post', GATE_A: 'zone A gate', ZA_IO: 'I/O box A', IN_A: 'inside zone A', ST2: 'the weld nest (inside A)', ST3: 'the ST3 stop (inside A)', PE: 'the conveyor eye', ZB_IO: 'I/O box B', LOTO_B: 'the zone B power post', GATE_B: 'zone B gate', IN_B: 'inside zone B', ST4: 'the marriage nest (inside B)', ST5: 'the ST5 test pad', BF: 'the bolt feeders' };
   const spotName = s => SPOT_NAMES[s] || s || '...';
 
   // ---------- step text from the program ----------
@@ -146,13 +146,14 @@
       <div class="card"><h4>Stations</h4><div class="grid2" id="hSt"></div></div>
       <div class="card"><h4>Robots</h4><div class="grid2" id="hRob"></div></div>
       <div class="card"><h4>Line</h4><div class="grid2" id="hLine"></div></div>
-      <p class="help">START puts the line in auto, but both zones need power first (disconnects on, gates shut). RESET clears alarms and robot faults once whatever caused them is fixed. HOLD DOG parks the robot dog after its current move so you can get at the load nest.</p>`;
+      <p class="help">START puts the line in auto, but both gates have to be shut first. RESET clears alarms and robot faults once whatever caused them is fixed. HOLD DOG parks the robot dog after its current move so you can get at the load nest.</p>`;
     $('hStart').onclick = () => Line.press(w, plc, 'HMI_Start');
     $('hStop').onclick = () => Line.press(w, plc, 'HMI_Stop');
     $('hReset').onclick = () => Line.press(w, plc, 'HMI_Reset');
     $('hHold').onclick = () => { plc.v.HMI_DogHold = plc.v.HMI_DogHold ? 0 : 1; };
   };
   // alarm message with its area in front, unless the message already starts with it (no "ST1 ST1 start pressed...")
+  const areaFull = a => DOG.FULL.AREA[a] ? `<span class="full">(${DOG.FULL.AREA[a]})</span> ` : ''; // the first one in a list shows its full name
   const almText = a => { const t = nm(a.text) || ''; return t.indexOf(a.station + ' ') === 0 || t === a.station ? t : a.station + ' ' + t; };
   const ROB_ST = { idle: 'Home', run: 'Busy', ret: 'Going home', done: 'Done', fault: 'FAULT' };
   const DOG_ST = { arm: 'Loading', do: 'Busy', idle: 'Charging', press: 'Pressing start', stow: 'Stowing arm', wait: 'Waiting', wake: 'Waking up', walk: 'Walking', held: 'Held' };
@@ -162,14 +163,14 @@
     $('hHold').textContent = plc.v.HMI_DogHold ? 'RELEASE DOG' : 'HOLD DOG';
     const fo = game.firstOut;
     $('hBanner').innerHTML = fo ? `<div class="banner"><b>${esc(fo.station)}</b> ${esc(almText(fo).slice(fo.station.length + 1) || almText(fo))}${fo.step != null ? ' <span class="muted">(step ' + fo.step + ')</span>' : ''}${fo.robot ? '<br><span class="small">' + esc(nm(fo.robot)) + '</span>' : ''}</div>` : '';
-    $('hSt').innerHTML = DOG.Diag.stations(plc).map(st => {
+    $('hSt').innerHTML = DOG.Diag.stations(plc).map((st, i) => {
       const step = plc.get(st.tag), flt = stationAlarm(st.pre), run = plc.get(st.pre + '_Run');
       const cls = flt ? 'flt' : !plc.v.Line_Auto ? 'off' : step ? 'run' : 'wait';
-      return `<div class="tile ${cls}"><b>${esc(st.prog)}</b> <span class="muted">step ${step}</span><span class="s">${esc(stepInfo(st, step))}${run === 0 && plc.v.Line_Auto && !flt ? ' (not allowed to run)' : ''}</span></div>`;
+      return `<div class="tile ${cls}"><b>${esc(st.prog)}</b> ${i ? '' : areaFull(st.pre)}<span class="muted">step ${step}</span><span class="s">${esc(stepInfo(st, step))}${run === 0 && plc.v.Line_Auto && !flt ? ' (not allowed to run)' : ''}</span></div>`;
     }).join('') + `<div class="tile ${plc.v.ALM_CV_PE || plc.v.ALM_CV_OL ? 'flt' : w.out.CV_Run ? 'run' : 'off'}"><b>CV_Conveyor</b><span class="s">${w.out.CV_Run ? 'Running' : 'Stopped'}. Conveyor eye ${plc.get('CV_PE_Mid') ? 'blocked' : 'clear'}</span></div>`;
-    $('hRob').innerHTML = Object.values(w.rob).map(r => `<div class="tile ${r.st === 'fault' ? 'flt' : r.st === 'idle' ? 'wait' : 'run'}"><b>${esc(nm(r.id))}</b> ${ROB_ST[r.st] || r.st}${r.st === 'done' && r.hold ? ' (holding)' : ''}${r.prog ? ' <span class="muted">prog ' + r.prog + '</span>' : ''}<span class="s">${esc(nm(r.msg || DOG.DESC[r.id].t))}</span></div>`).join('') +
+    $('hRob').innerHTML = Object.values(w.rob).map(r => `<div class="tile ${r.st === 'fault' ? 'flt' : r.st === 'idle' ? 'wait' : 'run'}"><b>${esc(nm(r.id))}</b> ${ROB_ST[r.st] || r.st}${r.st === 'done' && r.hold ? ' (holding)' : ''}${r.prog ? ' <span class="muted">prog ' + r.prog + '</span>' : ''}<span class="s">${esc(nm(r.msg || (w.halt ? 'Stopped, a gate is open' : DOG.DESC[r.id].t)))}</span></div>`).join('') +
       `<div class="tile ${plc.v.HMI_DogHold ? 'wait' : 'run'}"><b>Robot dog</b> ${esc(DOG_ST[w.dog.state] || w.dog.state)}<span class="s">${esc(nm(w.dog.waitMsg) || (plc.v.HMI_DogHold ? 'held from the HMI' : 'working'))}. Battery ${Math.round(w.dog.battery)}%</span></div>`;
-    const Z = w.zones, zt = z => `Zone ${z}: ${Line.zonePower(w, z) ? 'power on' : 'NO POWER'}, gate ${Z[z].gate ? 'shut' : 'OPEN'}, disconnect ${Z[z].disc ? 'on' : 'OFF'}, air ${Math.round(Z[z].airP)} psi${Z[z].lock ? ', LOCKED' : ''}`;
+    const Z = w.zones, zt = z => `Zone ${z}: gate ${Z[z].gate ? 'shut' : 'OPEN'}${Z[z].lock ? ', LOCKED' : ''}, air ${Math.round(Z[z].airP)} psi`;
     $('hLine').innerHTML = `<div class="tile"><b>Mode</b><span class="s">${plc.v.Line_Auto ? 'Auto' : 'Stopped'}${plc.v.Any_Alarm ? ', alarm active' : ''}</span></div><div class="tile"><b>Dogs built</b><span class="s">${w.counters.built} in ${fmtT(w.t)}</span></div><div class="tile ${Line.zonePower(w, 'A') ? '' : 'flt'}"><span class="s">${zt('A')}</span></div><div class="tile ${Line.zonePower(w, 'B') ? '' : 'flt'}"><span class="s">${zt('B')}</span></div>`;
   };
 
@@ -182,8 +183,8 @@
   };
   live.alm = () => {
     if (!$('aAct')) return;
-    const act = Object.values(game.active).sort((a, b) => a.t - b.t);
-    $('aAct').innerHTML = act.length ? `<table><tr><th>Time</th><th>Area</th><th>Message</th><th>Step</th><th></th></tr>${act.map(a => `<tr class="act${a.ack ? ' ack' : ''}${game.firstOut === a ? ' first' : ''}"><td>${fmtT(a.t)}</td><td>${esc(a.station)}</td><td>${esc(nm(a.text))}${a.robot ? '<br><span class="small">' + esc(nm(a.robot)) + '</span>' : ''}</td><td>${a.step == null ? '' : a.step}</td><td><button class="btn small" data-seq="${esc(a.station)}">Sequence</button></td></tr>`).join('')}</table>` : '<p class="muted">No active alarms.</p>';
+    const act = Object.values(game.active).sort((a, b) => a.t - b.t), seen = new Set(), area = a => { const f = seen.has(a) ? '' : areaFull(a); seen.add(a); return esc(a) + (f ? '<br>' + f : ''); };
+    $('aAct').innerHTML = act.length ? `<table><tr><th>Time</th><th>Area</th><th>Message</th><th>Step</th><th></th></tr>${act.map(a => `<tr class="act${a.ack ? ' ack' : ''}${game.firstOut === a ? ' first' : ''}"><td>${fmtT(a.t)}</td><td>${area(a.station)}</td><td>${esc(nm(a.text))}${a.robot ? '<br><span class="small">' + esc(nm(a.robot)) + '</span>' : ''}</td><td>${a.step == null ? '' : a.step}</td><td><button class="btn small" data-seq="${esc(a.station)}">Sequence</button></td></tr>`).join('')}</table>` : '<p class="muted">No active alarms.</p>';
     const h = game.alarmLog.slice(-40).reverse();
     $('aHist').innerHTML = h.length ? `<table><tr><th>On</th><th>Off</th><th>Message</th></tr>${h.map(a => `<tr><td>${fmtT(a.t)}</td><td>${a.cleared ? fmtT(a.cleared) : '<span class="red">active</span>'}</td><td>${esc(almText(a))}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing yet.</p>';
     $('aAct').querySelectorAll('[data-seq]').forEach(b => { b.onclick = () => showTab('seq'); });
@@ -223,12 +224,12 @@
   }
   live.seq = () => {
     if (!$('sqList')) return;
-    const html = DOG.Diag.stations(plc).map(st => {
+    const html = DOG.Diag.stations(plc).map((st, i) => {
       const wf = DOG.Diag.waitingFor(plc, st), flt = stationAlarm(st.pre), steps = stepList(st).slice();
       if (steps.indexOf(wf.step) < 0) steps.push(wf.step);
       const open = []; wf.rungs.forEach(g => g.conds.forEach(c => { if (!c.ok) open.push(c); }));
       const waitTxt = !wf.rungs.length ? 'Nothing moves this step on. Check the program.' : open.length ? 'Waiting on: ' + open.map(c => c.any ? `<b>any of ${c.any.map(x => esc(x.args[0])).join(' / ')}</b>` : plainCond(c)).join('<span class="sep">, </span>') : 'All set. It moves on next scan.';
-      return `<div class="card sq${flt ? ' flt' : ''}" data-st="${esc(st.prog)}"><h4>${esc(st.prog)} <span class="stp">step ${wf.step}</span>${flt ? ' <span class="almtag">ALARM</span>' : ''}</h4>
+      return `<div class="card sq${flt ? ' flt' : ''}" data-st="${esc(st.prog)}"><h4>${esc(st.prog)} ${i ? '' : areaFull(st.pre)}<span class="stp">step ${wf.step}</span>${flt ? ' <span class="almtag">ALARM</span>' : ''}</h4>
         <div class="track">${steps.map(n => `<span class="${n === wf.step ? 'now' : n < wf.step ? 'past' : ''}">${n}</span>`).join('')}</div>
         <div class="doing">${esc(stepInfo(st, wf.step))}</div>
         <div class="wait${open.length ? ' stuck' : ''}">${waitTxt}</div>
@@ -555,14 +556,15 @@
     $('p-io').innerHTML = '<div id="ioArt"></div><p class="help">These are the two remote I/O drops. A lit amber LED is an input the card sees on, and a lit green one is an output the PLC is turning on. The sensor\'s own LED isn\'t shown here, so send Nic out to look at it. Tap a card to jump to its points, and tap a point to see its wiring.</p><div id="ioD"></div><div class="mods" id="ioM"></div>';
     $('ioArt').innerHTML = ['ZA', 'ZB'].map(dropSVG).join('');
     $('ioArt').querySelectorAll('[data-mod]').forEach(g => { g.onclick = () => { const i = +g.dataset.mod, m = document.querySelectorAll('#ioM .mod')[i]; document.querySelectorAll('#ioM .mod.sel').forEach(x => x.classList.remove('sel')); if (m) { m.classList.add('sel'); m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }; });
-    $('ioM').innerHTML = IO.modules.map(m => `<div class="mod"><h5>${esc(m.name)}</h5><div class="small muted">${esc(m.type)}${m.fuse ? ', fuse ' + m.fuse : ''}</div>${m.pts.map((p, i) => p ? `<div class="pt${p.dir === 'O' ? ' out' : ''}" data-a="${esc(p.addr)}"><span class="n">${String(i).padStart(2, '0')}</span><span class="led" id="io_${p.tag}"></span><span>${esc(p.tag)} <span class="muted">${esc(p.dev)}</span></span></div>` : `<div class="pt"><span class="n">${String(i).padStart(2, '0')}</span><span class="led"></span><span class="muted">spare</span></div>`).join('')}</div>`).join('');
+    const seen = new Set(), fullOf = p => { const t = DOG.FULL.point(p, seen); return t ? `<small class="full">${esc(t)}</small>` : ''; };
+    $('ioM').innerHTML = IO.modules.map(m => `<div class="mod"><h5>${esc(m.name)}${m.slot === 1 ? ` <span class="full">(${esc(DOG.FULL.card(m.drop, m.slot))})</span>` : ''}</h5><div class="small muted">${esc(m.type)}${m.fuse ? ', fuse ' + m.fuse : ''}</div>${m.pts.map((p, i) => p ? `<div class="pt${p.dir === 'O' ? ' out' : ''}" data-a="${esc(p.addr)}"><span class="n">${String(i).padStart(2, '0')}</span><span class="led" id="io_${p.tag}"></span><span>${esc(p.tag)} <span class="muted">${esc(p.dev)}</span>${fullOf(p)}</span></div>` : `<div class="pt"><span class="n">${String(i).padStart(2, '0')}</span><span class="led"></span><span class="muted">spare</span></div>`).join('')}</div>`).join('');
     $('ioM').querySelectorAll('[data-a]').forEach(d => { d.onclick = () => { ui.ioSel = d.dataset.a; ioDetail(); }; });
     ioDetail();
   };
   function ioDetail() {
     const p = ui.ioSel && IO.byAddr[ui.ioSel]; const el = $('ioD'); if (!el) return;
     if (!p) { el.innerHTML = ''; return; }
-    el.innerHTML = `<div class="card"><h4>${esc(nm(p.dev))} <span class="muted small">${esc(p.dev)}, ${esc(p.tag)}</span></h4><div class="small wh">${esc(p.desc)}</div><table style="margin-top:6px"><tr><td class="muted">Address</td><td>${esc(p.addr)}</td></tr><tr><td class="muted">Wire / terminal</td><td>${esc(p.wire)} on ${esc(p.tb)} in ${esc(p.box)}</td></tr>${p.fuse ? `<tr><td class="muted">Field power</td><td>${esc(p.fuse)}</td></tr>` : ''}<tr><td class="muted">Device sits at</td><td>${esc((IO.LOC[p.loc] || {}).name || p.loc)}${p.zone ? ' (needs zone ' + p.zone + ' LOTO)' : ''}</td></tr></table>
+    el.innerHTML = `<div class="card"><h4>${esc(nm(p.dev))} <span class="muted small">${esc(p.dev)}, ${esc(p.tag)}</span></h4><div class="small wh">${esc(p.desc)}</div><table style="margin-top:6px"><tr><td class="muted">Address</td><td>${esc(p.addr)} <span class="full">(${esc(DOG.FULL.addr(p))})</span></td></tr><tr><td class="muted">Wire / terminal</td><td>${esc(p.wire)} on ${esc(p.tb)} <span class="full">(terminal block ${esc(p.drop[1])})</span> in ${esc(p.box)}</td></tr>${p.fuse ? `<tr><td class="muted">Field power</td><td>${esc(p.fuse)} <span class="full">(fuse ${esc(p.fuse.slice(1))})</span></td></tr>` : ''}<tr><td class="muted">Device sits at</td><td>${esc((IO.LOC[p.loc] || {}).name || p.loc)}${p.zone ? ' (open and lock gate ' + p.zone + ' first)' : ''}</td></tr></table>
       <div class="row" style="margin-top:6px"><button class="btn" id="ioX">Cross ref in PLC</button><button class="btn" id="io3">Show in 3D</button><button class="btn" id="ioGo">Send the tech there</button></div></div>`;
     $('ioX').onclick = () => xref(p.tag);
     $('io3').onclick = () => DOG.Scene && DOG.Scene.ok && DOG.Scene.focusDev(p.dev);
@@ -591,13 +593,36 @@
   };
 
   // ---------- Tech ----------
-  const GO = [['Outside', ['BENCH', 'PANEL', 'ST1', 'PE', 'ST5', 'ZA_IO', 'ZB_IO', 'LOTO_A', 'GATE_A', 'LOTO_B', 'GATE_B']], ['Inside zone A (LOTO A)', ['ST2', 'ST3']], ['Inside zone B (LOTO B)', ['ST4']]];
-  const GO_NAMES = { BENCH: 'Bench', PANEL: 'Main panel', ST1: 'ST1 load side', PE: 'Conveyor eye', ST5: 'Test pad', ZA_IO: 'I/O box A', ZB_IO: 'I/O box B', LOTO_A: 'LOTO A', GATE_A: 'Gate A', LOTO_B: 'LOTO B', GATE_B: 'Gate B', ST2: 'Weld nest', ST3: 'ST3 stop', ST4: 'Marriage nest' };
+  const GO = [['Outside', ['BENCH', 'PANEL', 'ST1', 'PE', 'ST5', 'ZA_IO', 'ZB_IO', 'GATE_A', 'GATE_B']], ['Inside zone A (open and lock gate A)', ['ST2', 'ST3']], ['Inside zone B (open and lock gate B)', ['ST4']]];
+  const GO_NAMES = { BENCH: 'Bench', PANEL: 'Main panel', ST1: 'ST1 load side', PE: 'Conveyor eye', ST5: 'Test pad', ZA_IO: 'I/O box A', ZB_IO: 'I/O box B', GATE_A: 'Gate A', GATE_B: 'Gate B', ST2: 'Weld nest', ST3: 'ST3 stop', ST4: 'Marriage nest' };
   function techGo(spot, stay) {
     const r = Line.techGo(w, spot);
     if (!r.ok) toast(r.why); else if (!stay && tab !== 'tech') showTab('tech');
     return r.ok;
   }
+
+  // round 11: Look (and the meter) zooms the 3D view in on the part. What he finds shows under it, with a way back out
+  const LOOKS = { look: 1, meter: 1, metertb: 1 }, STAY = { clean: 1, tighten: 1, cable: 1, sensor: 1, reseat10: 1, reseat40: 1 };
+  function techAct(id) {
+    const r = DOG.Tech.do(w, plc, id), [verb, arg] = id.split(':'), S = DOG.Scene;
+    if (!r.ok) return toast(r.msg);
+    if (!S || !S.ok) return;
+    if (LOOKS[verb]) {
+      S.look(arg);
+      const st = $('stage').getBoundingClientRect(); // on a phone the buttons can sit below the 3D view: bring it back on screen
+      if (st.top < 0 || st.top > innerHeight * 0.6) $('stage').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    } else if (!STAY[verb]) S.lookEnd();
+  }
+  function lookBar(arg) {
+    const b = $('lookBar'); ui.look = arg; b.hidden = !arg;
+    if (arg) { ui.lookN = (w.notes || []).length; lookText(); }
+  }
+  function lookText() {
+    if (!ui.look) return;
+    const t = w.tech, n = w.notes || [], txt = t.act ? nm(t.act.label) + '...' : n.length > ui.lookN ? nm(n[n.length - 1].text) : '';
+    if ($('lookTxt').textContent !== txt) $('lookTxt').textContent = txt;
+  }
+  $('lookBack').onclick = () => DOG.Scene.lookEnd();
 
   // ---------- control strip under the 3D: run the line and Nic without leaving the view ----------
   function stripInit() {
@@ -629,7 +654,7 @@
     $('xActs').innerHTML = (sug ? `<button class="sug" data-go="${esc(sug)}" title="Send Nic there">Go to ${esc(GO_NAMES[sug] || sug)}</button>` : '') +
       shown.map(a => `<button data-act="${esc(a.id)}" title="${esc(nm(a.why || a.group))}">${esc(nm(a.label))}</button>`).join('') +
       (acts.length > shown.length ? `<button class="more" data-more="1">${shown.length ? 'More' : 'Actions'} in the Nic tab</button>` : '');
-    $('xActs').querySelectorAll('[data-act]').forEach(b => { b.onclick = () => { const r = DOG.Tech.do(w, plc, b.dataset.act); if (!r.ok) toast(r.msg); }; });
+    $('xActs').querySelectorAll('[data-act]').forEach(b => { b.onclick = () => techAct(b.dataset.act); });
     $('xActs').querySelectorAll('[data-go]').forEach(b => { b.onclick = () => techGo(b.dataset.go, true); });
     const m = $('xActs').querySelector('[data-more]'); if (m) m.onclick = () => showTab('tech');
   }
@@ -656,13 +681,13 @@
     const key = (t.spot || '') + '|' + acts.map(a => a.id + (a.ok ? 1 : 0)).join(',');
     if (key !== ui.actKey) {
       ui.actKey = key;
-      const groups = {};
+      const groups = {}, firstTB = acts.find(a => a.id.startsWith('metertb:')), tbOf = a => IO.byTag[a.id.split(':')[1]];
       acts.forEach(a => { (groups[a.group] = groups[a.group] || []).push(a); });
-      $('tActs').innerHTML = acts.length ? Object.keys(groups).map(g => `<div class="agrp"><span>${esc(nm(g))}</span><div class="acts">${groups[g].map(a => `<button class="btn" data-act="${esc(a.id)}" ${a.ok ? '' : 'disabled'} title="${esc(nm(a.why))}">${esc(nm(a.label))}</button>`).join('')}</div></div>`).join('') : `<p class="muted small">${t.spot ? 'Nothing to work on here. Send Nic somewhere.' : 'Walking...'}</p>`;
-      $('tActs').querySelectorAll('[data-act]').forEach(b => { b.onclick = () => { const r = DOG.Tech.do(w, plc, b.dataset.act); if (!r.ok) toast(r.msg); }; });
+      $('tActs').innerHTML = acts.length ? Object.keys(groups).map(g => `<div class="agrp"><span>${esc(nm(g))}</span><div class="acts">${groups[g].map(a => `<button class="btn" data-act="${esc(a.id)}" ${a.ok ? '' : 'disabled'} title="${esc(nm(a.why))}">${esc(nm(a.label))}${a === firstTB ? ` <span class="full">(terminal block ${tbOf(a).drop[1]}, wire ${tbOf(a).wire})</span>` : ''}</button>`).join('')}</div></div>`).join('') : `<p class="muted small">${t.spot ? 'Nothing to work on here. Send Nic somewhere.' : 'Walking...'}</p>`;
+      $('tActs').querySelectorAll('[data-act]').forEach(b => { b.onclick = () => techAct(b.dataset.act); });
     }
-    const Z = w.zones, row = (z) => { const q = Z[z]; return `<div class="small wh" style="margin-top:4px">Zone ${z}</div><div class="loto"><span class="${q.disc ? '' : 'y'}">Disconnect ${q.disc ? 'ON' : 'OFF'}</span><span class="${q.lock ? 'y' : ''}">Lock ${q.lock ? 'ON' : 'off'}</span><span class="${q.tag ? 'y' : ''}">Tag ${q.tag ? 'ON' : 'off'}</span><span class="${q.airP < 5 ? 'y' : ''}">Air ${Math.round(q.airP)} psi</span><span class="${q.tried ? 'y' : ''}">Try start ${q.tried ? 'done' : '-'}</span><span class="${q.gate ? '' : 'y'}">Gate ${q.gate ? 'shut' : 'OPEN'}</span></div>`; };
-    $('tLoto').innerHTML = row('A') + row('B') + '<p class="help">Going in: stop the line, disconnect off, lock, tag, dump the air, try start, open the gate. Coming out: shut the gate, tag off, lock off, air on, disconnect on, then RESET and START.</p>';
+    const Z = w.zones, row = z => { const q = Z[z]; return `<div class="small wh" style="margin-top:4px">Zone ${z}</div><div class="loto"><span class="${q.gate ? '' : 'y'}">Gate ${q.gate ? 'shut' : 'OPEN'}</span><span class="${q.lock ? 'y' : ''}">My lock ${q.lock ? 'ON' : 'off'}</span></div>`; };
+    $('tLoto').innerHTML = row('A') + row('B') + '<p class="help">Going in: open the gate, the whole line stops, put your lock on the gate. Coming out: lock off, shut the gate, then RESET and START.</p>';
     const notes = (w.notes || []).slice(-60).reverse();
     const nk = notes.length + ':' + (notes[0] ? notes[0].t : 0);
     if (nk !== ui.noteKey) { ui.noteKey = nk; $('tNotes').innerHTML = notes.length ? notes.map(n => `<div><i>${fmtT(n.t)}</i>${esc(nm(n.text))}</div>`).join('') : '<div class="muted">What you see and measure shows up here.</div>'; }
@@ -670,7 +695,7 @@
 
   // ---------- hint glow: a slow pulse on the next button that gets you closer to fixing the fault ----------
   let glowOn = (() => { try { return localStorage.getItem('dog.glow') !== '0'; } catch (e) { return true; } })();
-  const HMI_BTN = { stop: ['hStop', 'xStop'], hold: ['hHold', 'xHold'], reset: ['hReset', 'xReset', 'aReset'], start: ['hStart', 'xStart'] };
+  const HMI_BTN = { hold: ['hHold', 'xHold'], reset: ['hReset', 'xReset', 'aReset'], start: ['hStart', 'xStart'] };
   function glowTargets() {
     if (!glowOn || game.mode === 'free') return [];
     const s = DOG.Faults.nextStep(w, plc, game), t = w.tech; if (!s) return [];
@@ -704,14 +729,14 @@
   const DIFFS = [
     ['easy', 'Easy', 'The easy ones: misloaded legs and dirty sensors. One every 1.5 to 3 minutes.'],
     ['hard', 'Hard', 'More kinds of faults, like loose wires and rough rides, and never the same one twice in a row. One every 1 to 2 minutes.'],
-    ['legendary', 'Legendary', 'Every kind of fault, and two can be down at once. One every 40 to 80 seconds.']
+    ['legendary', 'Legendary', 'Every kind of fault, one every 40 to 80 seconds. Now and then a second one hits while you\'re on the first.']
   ];
   const diffName = k => (DIFFS.find(d => d[0] === k) || [k, k])[1];
   build.shift = () => {
     const ft = Object.keys(DOG.Faults.TYPES), MIN = DOG.Faults.SHIFT_MIN;
     $('p-shift').innerHTML = `
       <div class="card" style="margin-top:0"><h4>Shift difficulty</h4>
-        <p class="small" style="margin:0 0 8px">Pick one to start a shift. It runs ${MIN} minutes on the sim clock, and things break at random. Getting the line back up is on you.</p>
+        <p class="small" style="margin:0 0 8px">Pick one to start a shift. It runs ${MIN} minutes, and things break at random. Getting the line back up is on you.</p>
         <div class="diffs">${DIFFS.map(([k, n, d]) => `<button class="diff" data-diff="${k}"><b>${n}</b><span>${esc(d)}</span></button>`).join('')}</div>
         <div class="row" style="margin-top:10px"><label class="f">Shift code<input class="in" type="text" id="sCode" value="${Math.floor(Math.random() * 90000) + 10000}" size="8"></label>
         <label class="f">Program<select id="sProg"><option value="stock">Stock</option><option value="mine">Mine (saved edits)</option></select></label></div>
@@ -723,21 +748,21 @@
       <div class="card"><h4>Now</h4><div id="sNow"></div></div>
       <div class="card"><h4>Score</h4><div id="sScore"></div></div>
       <div class="card"><h4>Report</h4><div id="sRep"></div></div>
-      <p class="help">Shifts are ${MIN} sim minutes, so 2x, 5x and 10x get through one faster. Points: +100 a dog. Fast fix bonus, counted from the alarm to the line back in auto: +150 under 30 s, +100 under 60 s, +50 under 90 s. Slower than 90 s gets no bonus. Then -1 a second of downtime, -40 for swapping a part that was fine, -50 for going in without a try start, -150 for opening a gate without a full lockout, -15 a hint.</p>`;
+      <p class="help">Shifts are ${MIN} minutes. 2x, 5x and 10x only make the shop move faster: the shift, your fix times and the downtime all count normal seconds. Points: +100 a dog. Fast fix bonus, counted from the alarm to the line back in auto: +150 under 30 s, +100 under 60 s, +50 under 90 s. Slower than 90 s gets no bonus. Then -1 a second of downtime, -40 for swapping a part that was fine, -50 for each force left on, -15 a hint.</p>`;
     const go = (g, msg) => {
       boot({ program: $('sProg').value, game: Object.assign({ code: $('sCode').value.trim() || '1' }, g) });
       if (DOG.Scene && DOG.Scene.ok) DOG.Scene.reset();
       toast(msg);
       showTab('hmi');
     };
-    document.querySelectorAll('[data-diff]').forEach(b => { b.onclick = () => go({ mode: 'shift', diff: b.dataset.diff }, `${diffName(b.dataset.diff)} shift started. ${MIN} minutes on the sim clock.`); });
+    document.querySelectorAll('[data-diff]').forEach(b => { b.onclick = () => go({ mode: 'shift', diff: b.dataset.diff }, `${diffName(b.dataset.diff)} shift started. ${MIN} minutes on the clock.`); });
     $('sFree').onclick = () => go({ mode: 'free' }, 'Free run. Nothing breaks unless you break it.');
     $('glowT').onchange = e => { glowOn = e.target.checked; try { localStorage.setItem('dog.glow', glowOn ? '1' : '0'); } catch (x) { /* storage off */ } ui.stripKey = ''; strip(); glow(); };
     $('sPractice').onclick = () => go({ mode: 'practice', fault: $('sFault').value }, 'Practice fault is in. Watch for the alarm.');
   };
   live.shift = () => {
     if (!$('sNow')) return;
-    const el = w.t - game.t0;
+    const el = w.clock - game.t0;
     $('sNow').innerHTML = `<div class="small wh">${game.mode === 'free' ? 'Free run' : game.mode === 'shift' ? `${diffName(game.diff)} shift ${esc(game.code)}, ${fmtT(Math.max(0, game.lengthS - el))} left${game.over ? ' <span class="amb">SHIFT OVER</span>' : ''}` : 'Practice'}. Faults so far: ${game.causes.length}, still open: ${game.openCauses().length}. Downtime ${fmtT(game.downtime)}.</div>`;
     const s = game.score();
     $('sScore').innerHTML = `<table class="score">${s.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td></td><td>${s.total}</td></tr></table>`;
@@ -752,7 +777,7 @@
     const io = IO.byDev[key];
     if (io) {
       const v = io.dir === 'I' ? plc.io[io.addr] : w.out[io.tag];
-      o = { t: nm(io.dev), d: io.desc, rows: [['Drawing tag', io.dev + ', PLC tag ' + io.tag], ['Address', io.addr], ['Wire', io.wire + ' on ' + io.tb + ' (' + io.box + ')'], io.fuse ? ['Field power', io.fuse] : null, ['PLC sees', v ? '1 (24V)' : '0'], ['Sits at', (IO.LOC[io.loc] || {}).name + (io.zone ? ', needs LOTO ' + io.zone : '')]].filter(Boolean), tag: io.tag, spot: io.zone ? 'GATE_' + io.zone : io.loc };
+      o = { t: nm(io.dev), d: io.desc, rows: [['Drawing tag', io.dev + ', PLC tag ' + io.tag], ['Address', io.addr + ' (' + DOG.FULL.addr(io) + ')'], ['Wire', io.wire + ' on ' + io.tb + ' (' + io.box + ')'], io.fuse ? ['Field power', io.fuse] : null, ['PLC sees', v ? '1 (24V)' : '0'], ['Sits at', (IO.LOC[io.loc] || {}).name + (io.zone ? ', open and lock gate ' + io.zone + ' first' : '')]].filter(Boolean), tag: io.tag, spot: io.zone ? 'GATE_' + io.zone : io.loc };
     } else if (DOG.DESC[key]) o = DOG.DESC[key];
     if (!o) { pi.hidden = true; return; }
     $('piT').textContent = nm(o.t);
@@ -858,7 +883,7 @@
     if (!ok) $('nogl').style.display = 'grid';
     document.querySelectorAll('[data-cam]').forEach(b => { b.onclick = () => { if (b.closest('.vmenu')) { moreOpen(false); MV.btn.focus({ preventScroll: true }); } DOG.Scene.ok && DOG.Scene.view(b.dataset.cam); }; });
     // the highlighted camera button follows the view, and clears when a drag ends the tour
-    DOG.Scene.onView = camShown;
+    DOG.Scene.onView = camShown; DOG.Scene.onLook = lookBar;
     if (DOG.Music) DOG.Music.bind($('musicBtn'), $('musicVol'), $('musicNext'));
     $('vibeBtn').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); DOG.Scene.ok && DOG.Scene.vibe(on); };
     $('lblBtn').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); DOG.Scene.ok && DOG.Scene.labels(on); };

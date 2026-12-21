@@ -13,7 +13,7 @@
     { id: 'welcome', t: 'Welcome to RUFF Manufacturing', p: [
       'You\'re Nic, the maintenance tech on a line that builds robot dogs.',
       'Parts fail at random during a shift. When the line goes down, it\'s on you to find what broke and fix it.',
-      'A shift is 15 minutes on the sim clock. The 1x, 2x, 5x and 10x bubbles under the 3D view speed it up, and Pause stops it.',
+      'A shift is 15 minutes. The 1x, 2x, 5x and 10x bubbles under the 3D view make the shop move faster, but the clock stays the same. Pause stops both.',
       'Every dog built is worth 100 points, and a quick fix earns a bonus. Downtime eats into your score, and so does swapping out a part that wasn\'t bad.'],
       go: { label: 'Start a shift', to: 'shift' } },
     { id: 'sound', t: 'Sound', p: [
@@ -31,7 +31,7 @@
       'That zone\'s stack light goes red, and the music changes until the line is back up.'],
       go: { label: 'Take me there', to: 'alarm' } },
     { id: 'fix', t: 'Fixing a fault', p: [
-      'Use Go to to send Nic to the spot. If it\'s inside a fence, lock out that zone first.',
+      'Use Go to to send Nic to the spot. If it\'s inside a fence, open that gate first. The line stops. Then put your lock on it.',
       'Then work through the action buttons. Once the fix is in, press RESET and START.',
       'The hint glow always points to the next step. You can turn it off in Shift difficulty when you want to test yourself.'],
       go: { label: 'Take me there', to: 'nic' } },
@@ -57,7 +57,7 @@
       'Forced points show here too, and a warning bar comes up over the 3D view. A force stays on until you take it off.'],
       go: { label: 'Take me there', to: 'tab:io' } },
     { id: 'nic', t: 'Nic', p: [
-      'Send Nic anywhere on the floor, then pick a tool. He can look, use his meter, clean, tighten, swap a part or lock out a zone.',
+      'Send Nic anywhere on the floor, then pick a tool. He can look, use his meter, clean, tighten, swap a part or lock a gate.',
       'The same buttons sit under the 3D view, so you can work without leaving the line.'],
       go: { label: 'Take me there', to: 'tab:tech' } },
     { id: 'ready', t: 'You\'re ready', p: [

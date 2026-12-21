@@ -63,6 +63,11 @@
     mk(C(0.009, 0.009, 0.03, 16).rotateX(PI / 2), 0x151515, g, V3(0, 0, -len / 2 - 0.033));
     const dm = new THREE.Mesh(new THREE.CircleGeometry(r * 1.08, 20), new THREE.MeshStandardMaterial({ map: K.spatT, transparent: true, roughness: 0.9, depthWrite: false }));
     dm.position.set(0, 0, len / 2 + 0.006); g.add(dm); dm.visible = false; D.dirt = dm;
+    // round 11: blobs of spatter you can see from the side, and a scorched, split barrel on a dead one
+    merged([[0, 0.9, 1], [1.1, 0.7, 0.8], [2.3, 1, 0.9], [3.4, 0.8, 1.1], [4.4, 0.95, 0.7], [5.5, 0.6, 0.9]].map(([a, q, k]) => [SPH(r * 0.42 * k, 6), at(Math.cos(a) * r * 1.02, Math.sin(a) * r * 1.02, len / 2 - r * (1 - q))]), 0x4a3a30, dm, { roughness: 0.95 }).position.z = -len / 2 - 0.004;
+    D.dead = grp(g); D.dead.visible = false;
+    mk(C(r * 1.03, r * 1.03, len * 0.42, 24).rotateX(PI / 2), 0x120d0a, D.dead, V3(0, 0, -len * 0.2), { roughness: 1, metalness: 0 });
+    [0.9, 2.2].forEach((a, i) => { const m = mk(BX(0.0025, 0.0025, len * 0.36), 0xff7a2a, D.dead, V3(Math.cos(a) * r * 1.03, Math.sin(a) * r * 1.03, -len * 0.2), { roughness: 1, emissive: 0xff5a10, emissiveIntensity: 0.35 }); m.rotation.y = i ? 0.12 : -0.1; });
     exitAt(D, V3(0, 0, -len / 2 - 0.05));
     return D;
   }
@@ -74,6 +79,9 @@
     D.pwr = led(g, V3(-0.012, 0.041, 0), 0.01, 0.005, 0.01); D.out = led(g, V3(0.012, 0.041, 0), 0.01, 0.005, 0.01);
     const dm = new THREE.Mesh(new THREE.CircleGeometry(0.03, 20), new THREE.MeshStandardMaterial({ map: K.dustT, transparent: true, roughness: 1, depthWrite: false }));
     dm.position.set(0, 0.006, 0.03); g.add(dm); dm.visible = false; D.dirt = dm;
+    D.dead = grp(g); D.dead.visible = false;
+    mk(RB(0.0615, 0.03, 0.0515, 0.004), 0x120d0a, D.dead, V3(0, 0.026, 0), { roughness: 1 });
+    mk(BX(0.003, 0.034, 0.003), 0xff7a2a, D.dead, V3(0.012, 0.024, 0.0265), { emissive: 0xff5a10, emissiveIntensity: 0.35 }).rotation.z = 0.5;
     const rg = grp(null, refl.x, refl.y, refl.z); rg.lookAt(pos);
     mk(RB(0.06, 0.06, 0.012, 0.006), 0xc0222c, rg, null, { roughness: 0.25, metalness: 0.3, emissive: 0x400008, emissiveIntensity: 0.4 });
     lb(rg, dev + ' reflector', 'bounces the beam back to ' + dev, dev);
@@ -427,7 +435,7 @@
     DEV['PB-101'].exit = V3(px, 0.03, pz);
   }
 
-  // ---------- fences, gates, LOTO points, I/O drops ----------
+  // ---------- fences, gates, zone power posts, I/O drops ----------
   function gate(name, hx, z, key) {
     const g = grp(null, hx, 0, z); lb(g, name, 'interlocked gate, opens out', key);
     const P = [[BX(0.03, 1.8, 0.03), at(-0.04, 1.05, 0)], [BX(0.03, 1.8, 0.03), at(-0.86, 1.05, 0)], [BX(0.84, 0.03, 0.03), at(-0.45, 0.165, 0)], [BX(0.84, 0.03, 0.03), at(-0.45, 1.935, 0)], [BX(0.84, 0.03, 0.03), at(-0.45, 1.05, 0)]];
@@ -435,13 +443,20 @@
     const m = mk(K.meshUV(new THREE.PlaneGeometry(0.8, 1.74), 0.8, 1.74), 0xffffff, g, V3(-0.45, 1.05, 0), K.meshMat); m.castShadow = false; m.userData.see = 1;
     mk(C(0.012, 0.012, 0.22, 12).rotateX(PI / 2), 0x222222, g, V3(-0.78, 1.08, 0.05));
     mk(RB(0.02, 0.06, 0.03, 0.006), COL.yel, g, V3(-0.86, 1.25, 0.03));
+    // round 11: Nic's lock goes through a hasp by the handle
+    mk(RB(0.05, 0.03, 0.008, 0.003), 0xb0b6ba, g, V3(-0.78, 0.93, 0.02), steel);
+    const lk = grp(g, -0.78, 0.885, 0.035); lk.scale.setScalar(1.7); lb(lk, 'Nic\'s lock', 'nobody can shut this gate or start the line until it comes off', key);
+    mk(RB(0.04, 0.045, 0.018, 0.006), 0xc81e28, lk, null, { roughness: 0.35 });
+    mk(new THREE.TorusGeometry(0.013, 0.003, 8, 20, PI), 0xc0c4c8, lk, V3(0, 0.022, 0), steel);
+    mk(C(0.004, 0.004, 0.002, 12).rotateX(PI / 2), 0x1c1e20, lk, V3(0, -0.006, 0.01));
+    lk.visible = false; g.userData.lock = lk;
     [0.5, 1.6].forEach(y => mk(C(0.018, 0.018, 0.1, 16), 0x6b7178, null, V3(hx, y, z), steel));
     merged([[BX(0.07, 2.05, 0.07), at(hx, 1.025, z)], [BX(0.07, 2.05, 0.07), at(hx - 0.92, 1.025, z)]], K.POST, null, { roughness: 0.25, metalness: 0.1 });
     merged([[BX(0.09, 0.05, 0.09), at(hx, 2.075, z)], [BX(0.09, 0.05, 0.09), at(hx - 0.92, 2.075, z)]], K.CAPC, null, { roughness: 0.3, emissive: 0x5a8f10, emissiveIntensity: 0.25 });
     return g;
   }
   function loto(name, x, z, zone, key) {
-    const g = grp(null, x, 0, z); lb(g, name, 'disconnect, lock hasp, air dump. Lock out here before going in', key);
+    const g = grp(null, x, 0, z); lb(g, name, 'zone power, safety relay and air. It stays on. The gate is what stops the line', key);
     mk(RB(0.3, 0.015, 0.3, 0.005), 0x3a4046, g, V3(0, 0.0075, 0), { metalness: 0.5 });
     mk(RB(0.08, 1.7, 0.08, 0.02), 0x1f56d6, g, V3(0, 0.85, -0.08), { roughness: 0.3 });
     const Z = ZN[zone] = { g, gateA: 0 };
@@ -454,11 +469,6 @@
     Z.handle = grp(ds.g, 0, -0.02, 0.115);
     mk(RB(0.03, 0.15, 0.025, 0.008), 0xd8402e, Z.handle, V3(0, 0.05, 0), { roughness: 0.4 });
     mk(RB(0.05, 0.03, 0.03, 0.006), COL.yel, Z.handle, V3(0, -0.04, 0));
-    Z.lock = grp(ds.g, 0.07, -0.08, 0.12);
-    mk(RB(0.04, 0.045, 0.018, 0.006), 0xc81e28, Z.lock, null, { roughness: 0.35 });
-    mk(new THREE.TorusGeometry(0.013, 0.003, 8, 20, PI), 0xc0c4c8, Z.lock, V3(0, 0.022, 0), steel);
-    Z.tag = grp(ds.g, 0.07, -0.16, 0.12);
-    mk(RB(0.05, 0.09, 0.003, 0.002), 0xffffff, Z.tag, null, { map: K.sign('DANGER\nDO NOT\nOPERATE', { bg: '#c81e28', fg: '#fff', w: 128, h: 230 }), roughness: 0.8 });
     // relay window for SR
     const sr = devGrp('SR-' + zone, V3(x - 0.12, 1.47, z + 0.092));
     mk(RB(0.05, 0.04, 0.004, 0.003), 0x0e1418, sr.g, null, { roughness: 0.1 });
@@ -469,15 +479,15 @@
     mk(C(0.035, 0.035, 0.11, 24), 0xc8d0d6, ps.g, V3(-0.06, -0.1, 0), { metalness: 0.3, roughness: 0.2, transparent: true, opacity: 0.7 });
     mk(C(0.04, 0.04, 0.02, 32).rotateX(PI / 2), 0xf0f0f0, ps.g, V3(0.04, 0.0, 0.05));
     Z.needle = mk(BX(0.003, 0.03, 0.002), 0xd02020, ps.g, V3(0.04, 0.0, 0.062));
-    Z.dump = mk(RB(0.025, 0.06, 0.02, 0.006), 0x2a62a6, ps.g, V3(-0.07, 0.06, 0.05));
+    mk(RB(0.025, 0.06, 0.02, 0.006), 0x2a62a6, ps.g, V3(-0.07, 0.06, 0.05));
     ps.out = led(ps.g, V3(0.09, 0.04, 0.042), 0.01, 0.01, 0.004);
     mk(C(0.008, 0.008, 0.85, 10), 0x2a62a6, g, V3(0.12, 0.42, -0.05), { roughness: 0.5 });
     return Z;
   }
-  function ioBox(name, x, z, ry, drop, key) {
-    const g = grp(null, x, 0, z, ry); lb(g, name + ' remote I/O drop', 'adapter, 8 point modules, fused terminals. Clear door so you can read the LEDs', key);
+  function ioBox(name, bx, bz, ry, drop, key) {
+    const g = grp(null, bx, 0, bz, ry); lb(g, name + ' remote I/O drop', 'adapter, 8 point modules, fused terminals. Clear door so you can read the LEDs', key);
     mk(RB(0.08, 1.0, 0.08, 0.02), COL.yel, g, V3(0, 0.5, -0.08));
-    mk(RB(0.72, 0.62, 0.2, 0.02), 0xc9cdca, g, V3(0, 1.32, 0), { roughness: 0.55, metalness: 0.45 });
+    merged([[BX(0.72, 0.62, 0.09), at(0, 1.32, -0.055)], ...[-1, 1].map(s => [BX(0.03, 0.62, 0.11), at(s * 0.345, 1.32, 0.045)]), ...[-1, 1].map(s => [BX(0.72, 0.03, 0.11), at(0, 1.32 + s * 0.295, 0.045)])], 0xc9cdca, g, { roughness: 0.55, metalness: 0.45 });
     mk(RB(0.66, 0.56, 0.005, 0.004), 0xd8e4ea, g, V3(0, 1.32, 0.103), { transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.2 }).castShadow = false;
     mk(RB(0.66, 0.56, 0.01, 0.004), 0xe9ecea, g, V3(0, 1.32, 0.0), { roughness: 0.7 });
     mk(RB(0.62, 0.012, 0.02, 0.003), 0x9aa0a4, g, V3(0, 1.42, 0.015), steel);
@@ -490,6 +500,15 @@
       for (let k = 0; k < 8; k++) { const p = m.pts[k]; if (!p) continue; const l = led(g, V3(mx - 0.014 + (k % 2) * 0.028, 1.465 - Math.floor(k / 2) * 0.02, 0.086), 0.012, 0.008, 0.004); leds.push({ m: l, p }); }
     });
     for (let i = 0; i < 20; i++) mk(RB(0.012, 0.05, 0.04, 0.002), i % 4 === 3 ? 0x2a62a6 : 0x8c8c86, g, V3(-0.27 + i * 0.028, 1.17, 0.03));
+    // round 11: every input has a terminal with a screw and its field wire, so a loose one can be seen from close up
+    const pts = mods.filter(m => m.dir === 'I').reduce((a, m) => a.concat(m.pts.filter(Boolean)), []);
+    const many = (geo, col, mo) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial(Object.assign({ color: col }, mo)), pts.length); m.material.color.convertSRGBToLinear(); m.frustumCulled = false; g.add(m); return m; };
+    const screw = many(K.merge([[C(0.0042, 0.0042, 0.004, 12).rotateX(PI / 2), at(0, 0, 0)], [BX(0.0076, 0.0014, 0.002), at(0, 0, 0.0026)]]), 0xd9dee2, { metalness: 0.7, roughness: 0.35 });
+    const wc = new THREE.CatmullRomCurve3([V3(0, 0, 0), V3(0, -0.02, 0.004), V3(0, -0.05, 0.002), V3(0, -0.085, -0.02)]);
+    const wire = many(new THREE.TubeGeometry(wc, 10, 0.0026, 6, false), 0x2f6fd0, { roughness: 0.5 });
+    const bare = mk(C(0.0016, 0.0016, 0.014, 6), 0xd98a4a, g, null, { metalness: 0.9, roughness: 0.3 }); bare.visible = false;
+    const x = i => -0.27 + i * 0.028;
+    MISC['tb' + drop] = { g, pts, screw, wire, bare, x, key: null, at: tag => V3(x(pts.findIndex(p => p.tag === tag)), 1.165, 0.055) };
     for (let i = 0; i < 3; i++) mk(RB(0.02, 0.06, 0.045, 0.003), 0x333333, g, V3(0.18 + i * 0.03, 1.27, 0.03));
     MISC[name] = leds;
     return g;
@@ -502,7 +521,7 @@
     ZN.gA = gate('Zone A gate', -3.0, 1.0, 'GATE_A');
     const sw = devGrp('SW-A1', V3(-3.92, 1.1, 1.04)); mk(RB(0.04, 0.1, 0.05, 0.01), 0x1d1f21, sw.g); sw.out = led(sw.g, V3(0, 0.04, 0.026), 0.01, 0.008, 0.004);
     stackLight(null, -2.92, 1.12, 2.1, ['LT-A1R', 'LT-A1A', 'LT-A1G', 'LT-A1B']);
-    loto('Zone A LOTO point', -2.65, 1.25, 'A', 'LOTO_A');
+    loto('Zone A power and air', -2.65, 1.25, 'A', 'LOTO_A');
     ioBox('ZA_IO', -2.3, 0.3, PI / 2, 'ZA', 'ZA_IO');
   }
   function zoneB() {
@@ -512,7 +531,7 @@
     ZN.gB = gate('Zone B gate', 2.4, 0.0, 'GATE_B');
     const sw = devGrp('SW-B1', V3(1.52, 1.1, 0.04)); mk(RB(0.04, 0.1, 0.05, 0.01), 0x1d1f21, sw.g); sw.out = led(sw.g, V3(0, 0.04, 0.026), 0.01, 0.008, 0.004);
     stackLight(null, 2.48, 0.12, 2.1, ['LT-B1R', 'LT-B1A', 'LT-B1G']);
-    loto('Zone B LOTO point', 2.75, 0.25, 'B', 'LOTO_B');
+    loto('Zone B power and air', 2.75, 0.25, 'B', 'LOTO_B');
     ioBox('ZB_IO', 1.1, -0.6, -PI / 2, 'ZB', 'ZB_IO');
     // tunnels where conveyors pass through the fence
     const tun = (x, z, ry, w, h) => {
@@ -849,7 +868,7 @@
     x.fillStyle = za ? '#ff9a9a' : '#cfe0ff'; x.fillText('ZONE A ' + (za ? 'ALARM' : 'OK'), 12, 108);
     x.fillStyle = zb ? '#ff9a9a' : '#cfe0ff'; x.fillText('ZONE B ' + (zb ? 'ALARM' : 'OK'), 12, 136);
     x.fillStyle = '#9fb7f5'; x.fillText('BUILT ' + (w.counters.built || 0), 12, 170);
-    x.fillText('T ' + Math.floor(w.t / 60) + ':' + String(Math.floor(w.t % 60)).padStart(2, '0'), 190, 170);
+    x.fillText('T ' + Math.floor(w.clock / 60) + ':' + String(Math.floor(w.clock % 60)).padStart(2, '0'), 190, 170);
     MISC.hmiT.needsUpdate = true;
     setLed(MISC.pl[0], 0x20e060, auto, 1.8); setLed(MISC.pl[1], 0xffb000, !auto && !(za || zb), 1.8); setLed(MISC.pl[2], 0xff3040, za || zb, 1.8);
   }
@@ -1121,10 +1140,9 @@
     // a new sensor, left hand
     P.newSensor = hand(Lh); P.newSensor.rotation.x = -PI / 2;
     mk(C(0.016, 0.016, 0.09, 12), 0xc0c4c8, P.newSensor, V3(0, 0.03, 0), steel); mk(C(0.017, 0.017, 0.012, 12), 0x2c7be0, P.newSensor, V3(0, -0.02, 0)); mk(C(0.01, 0.01, 0.005, 10), 0x40ff80, P.newSensor, V3(0, 0.077, 0), { emissive: 0x40ff80, emissiveIntensity: 0.8 });
-    // padlock and tag, right hand (the ones on the disconnect are separate)
+    // padlock, right hand (the one on the gate is separate)
     P.padlock = hand(Rh, 0, -0.35, 0.03);
     mk(RB(0.04, 0.045, 0.018, 0.006), 0xc81e28, P.padlock, null, { roughness: 0.35 }); mk(new THREE.TorusGeometry(0.013, 0.003, 8, 20, PI), 0xc0c4c8, P.padlock, V3(0, 0.022, 0), steel);
-    P.tag = hand(Rh, 0, -0.36, 0.03); mk(RB(0.05, 0.09, 0.003, 0.002), 0xc81e28, P.tag);
     // work gloves for hands-on jobs
     P.gloves = grp(null);
     [Rh, Lh].forEach(h => { const g = mk(SPH(0.054, 12), 0x93d91f, h, V3(0, -0.3, 0.005), { roughness: 0.9 }); g.scale.set(0.85, 1.2, 0.68); g.visible = false; (P.gloves.userData.parts = P.gloves.userData.parts || []).push(g); });
@@ -1195,9 +1213,10 @@
           V3(D.down[0] + 0.03, 0.02, D.down[1] - 0.12), V3(j.x + 0.03, 0.02, j.z + 0.2), j.clone().add(V3(0, -0.06, 0.035))], false, 'centripetal')
           : new THREE.CatmullRomCurve3([e, e.clone().add(dir.multiplyScalar(0.05)), m, j.clone().add(V3(0, -0.06, 0.035))], false, 'centripetal');
         D.cable = mk(new THREE.TubeGeometry(c, 40, 0.006, 6, false), 0x25292c, null, null, { roughness: 0.6, emissive: 0x000000 }); D.cable.castShadow = false;
-        D.cut = grp(null);
-        [[0, 0.44], [0.56, 1]].forEach(([a, b]) => mk(new THREE.TubeGeometry(K.sub(c, a, b), 20, 0.006, 6, false), 0x25292c, D.cut, null, { roughness: 0.6 }));
-        [0.44, 0.56].forEach(t => mk(SPH(0.008, 8), 0xc87a3a, D.cut, c.getPoint(t), { metalness: 0.9, roughness: 0.3 }));
+        D.cut = grp(null); const gap = 0.035 / c.getLength(), t0 = 0.5 - gap, t1 = 0.5 + gap;
+        [[0, t0], [t1, 1]].forEach(([a, b]) => mk(new THREE.TubeGeometry(K.sub(c, a, b), 24, 0.006, 6, false), 0x25292c, D.cut, null, { roughness: 0.6 }));
+        // each cut end splays its bare copper into the gap
+        [t0, t1].forEach((t, i) => { const m = merged([-1, 0, 1].map(a => [C(0.0022, 0.0022, 0.034, 6), new THREE.Matrix4().makeRotationZ(a * 0.5).multiply(at(0, 0.014, 0))]), 0xd98a4a, D.cut, { metalness: 0.6, roughness: 0.35 }); m.position.copy(c.getPoint(t)); m.quaternion.setFromUnitVectors(V3(0, 1, 0), c.getTangent(t).multiplyScalar(i ? -1 : 1)); });
         D.cut.visible = false;
         lb(D.cable, dev + ' cable', 'field cable from ' + dev + ' to junction ' + k, dev); lb(D.cut, dev + ' cable', 'field cable from ' + dev + ' to junction ' + k, dev);
       });
@@ -1231,7 +1250,7 @@
     A('Leg rack', () => V3(L.RACK.x, 1.25, L.RACK.z));
     A('Charger', () => V3(L.DOG_SPOTS.CHG[0], 0.85, L.DOG_SPOTS.CHG[1]));
     A('ZA_IO', () => V3(-2.3, 1.95, 0.3)); A('ZB_IO', () => V3(1.1, 1.95, -0.6));
-    A('LOTO A', () => V3(-2.65, 1.85, 1.25)); A('LOTO B', () => V3(2.75, 1.85, 0.25));
+    A('Zone A power', () => V3(-2.65, 1.85, 1.25)); A('Zone B power', () => V3(2.75, 1.85, 0.25));
     A('Gate A', () => V3(-3.45, 2.2, 1.0)); A('Gate B', () => V3(1.95, 2.2, 0.0));
     A('Main panel', () => V3(-0.72, 2.3, 3.75)); A('Bench', () => V3(0.8, 2.2, 3.95));
     A('Nic', () => V3(W().tech.x, 2.05, W().tech.z), 3);
@@ -1331,6 +1350,7 @@
         else if (D.out && !D.pwr) setLed(D.out, p.kind === 'sw' ? GREEN : AMBER, on, 2);
         else { setLed(D.pwr, GREEN, pw, 1.8); setLed(D.out, AMBER, on, 2.4); }
         if (D.dirt) D.dirt.visible = !!lk.dirty;
+        if (D.dead) D.dead.visible = !lk.sensor;
         if (D.cable) { D.cable.visible = !!lk.cable; D.cut.visible = !lk.cable; setLed(D.cable, 0x0e7a2a, ch.tbWire > 12, 0.5); }
         if (D.beam) D.beam.material.opacity = pw ? 0.35 : 0.05;
       } else {
@@ -1345,6 +1365,21 @@
     const b = (dev, y0, dy) => { const D = DEV[dev]; if (D && D.blade) D.blade.position.y = y0 - dy * (1 - D.bladeY); };
     b('SOL-301', L.CV.top + 0.02, 0.09); b('SOL-401', L.CV.top + 0.02, 0.09); b('SOL-451', L.BC.y + 0.02, 0.09);
   }
+  // screws and wires in the I/O boxes: a loose one is backed out, its wire hanging clear with bare copper showing
+  function updTerminals(w) {
+    ['ZA', 'ZB'].forEach(d => {
+      const B = MISC['tb' + d], bad = B.pts.findIndex(p => w.links[p.tag].looseSig), key = B.pts.map(p => w.links[p.tag].looseSig ? 1 : 0).join('');
+      if (key === B.key) return; B.key = key;
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = V3(1, 1, 1);
+      B.pts.forEach((p, i) => {
+        const L1 = !!w.links[p.tag].looseSig;
+        B.screw.setMatrixAt(i, m.compose(V3(B.x(i), 1.182, L1 ? 0.064 : 0.052), q.setFromEuler(e.set(L1 ? 0.35 : 0, 0, L1 ? 0.9 : (i * 1.7) % 1.5)), one));
+        B.wire.setMatrixAt(i, m.compose(V3(B.x(i) + (L1 ? 0.009 : 0), L1 ? 1.128 : 1.148, L1 ? 0.078 : 0.049), q.setFromEuler(e.set(L1 ? 0.75 : 0, 0, L1 ? -0.4 : 0)), one));
+      });
+      B.screw.instanceMatrix.needsUpdate = B.wire.instanceMatrix.needsUpdate = true;
+      B.bare.visible = bad >= 0; if (bad >= 0) { B.bare.position.set(B.x(bad) + 0.0065, 1.1335, 0.0825); B.bare.rotation.set(0.75, 0, -0.4); }
+    });
+  }
   function updZones(w, dt) {
     const k = 1 - Math.exp(-dt * 3);
     ['A', 'B'].forEach(z => {
@@ -1352,9 +1387,8 @@
       Z.gateA = smooth(Z.gateA, S.gate ? 0 : 1, k);
       (z === 'A' ? ZN.gA : ZN.gB).rotation.y = ease(Z.gateA) * 1.45;
       Z.handle.rotation.z = S.disc ? 0 : -PI / 2;
-      Z.lock.visible = !!S.lock; Z.tag.visible = !!S.tag;
+      (z === 'A' ? ZN.gA : ZN.gB).userData.lock.visible = !!S.lock;
       Z.needle.rotation.z = 1.2 - 2.4 * clamp(S.airP / 120, 0, 1);
-      Z.dump.rotation.z = S.air ? 0 : PI / 2;
       setLed(DEV['SR-' + z].out, S.gate && !S.estop ? GREEN : RED, true, 1.8);
       setLed(DEV['PS-' + z + '1'].out, GREEN, S.airP > 75, 1.8);
       setLed(DEV['SW-' + z + '1'].out, GREEN, !!S.gate, 1.8);
@@ -1491,14 +1525,9 @@
       u > 0.24 && u < 0.45 ? { aRx: 0.3 * sn(t * 7), aLx: -0.3 * sn(t * 7) } : u > 0.45 && u < 0.75 ? { aRx: 0.15 * sn(t * 6), aRz: 0.1 * cs(t * 6) } : u > 0.75 && u < 0.88 ? { eRy: 0.9 * sn(t * 10) } : {}) },
     sensor: { props: u => u < 0.28 || (u > 0.72 && u < 0.88) ? ['wrench'] : u < 0.55 ? ['newSensor'] : ['newSensor', 'gloves'], f: (u, t) => add(kf(u, [[0, { knee: 0.1, upx: 0.15 }], [0.1, { knee: 0.3, upx: 0.4, hx: 0.3, aRx: -1.3, aRz: -0.2, eRx: -0.45, aLx: -1.0, eLx: -0.8 }], [0.28, { knee: 0.3, upx: 0.4, hx: 0.3, aRx: -1.3, aRz: -0.2, eRx: -0.45, aLx: -1.0, eLx: -0.8 }], [0.4, { knee: 0.25, upx: 0.3, hx: 0.25, aRx: -0.9, eRx: -1.0, aLx: -1.35, eLx: -0.35 }], [0.72, { knee: 0.3, upx: 0.4, hx: 0.3, aRx: -1.3, eRx: -0.4, aLx: -1.3, eLx: -0.4 }], [0.88, { knee: 0.3, upx: 0.42, hx: 0.3, aRx: -1.3, eRx: -0.45, aLx: -0.8, eLx: -0.8 }], [1, { knee: 0.2, upx: 0.5, hx: 0.45, aRx: -0.5, aLx: -0.5 }]]),
       u > 0.1 && u < 0.28 ? { aRz: 0.25 * sn(t * 9), eRy: 0.5 * sn(t * 9) } : u > 0.45 && u < 0.72 ? { eRy: 1.0 * sn(t * 11) } : u > 0.72 && u < 0.88 ? { aRz: 0.15 * sn(t * 8) } : {}) },
-    loto: { props: (u, a) => /lock/.test(a) ? (a === 'lock_on' ? (u < 0.75 ? ['padlock'] : []) : (u > 0.45 ? ['padlock'] : [])) : /tag/.test(a) ? (a === 'tag_on' ? (u < 0.75 ? ['tag'] : []) : (u > 0.45 ? ['tag'] : [])) : ['gloves'],
-      f: (u, t, a) => {
-        if (a === 'disc_off' || a === 'disc_on') { const dn = a === 'disc_off'; return kf(u, [[0, { aRx: -0.6 }], [0.3, { upx: 0.15, aRx: -1.55, aRz: -0.2, eRx: -0.45, hx: 0.1 }], [0.7, { upx: 0.22, aRx: dn ? -0.95 : -1.85, aRz: -0.25, eRx: dn ? -0.7 : -0.25, hx: 0.15 }], [1, { aRx: -0.4, eRx: -0.3 }]]); }
-        if (a === 'air_dump' || a === 'air_on') return add(kf(u, [[0, { aRx: -0.5 }], [0.25, { knee: 0.15, upx: 0.2, aRx: -1.05, aRz: -0.15, eRx: -0.6, hx: 0.25 }], [0.7, { knee: 0.15, upx: 0.2, aRx: -1.05, aRz: -0.15, eRx: -0.6, hx: 0.2, hy: 0.45 }], [1, { aRx: -0.4, hy: 0.3 }]]), u > 0.25 && u < 0.55 ? { eRy: (u - 0.25) / 0.3 * 1.5 } : u >= 0.55 && u < 0.85 ? { eRy: 1.5 } : {});
-        if (a === 'try') return add(kf(u, [[0, { aRx: -0.5 }], [0.3, { upx: 0.12, aRx: -1.4, eRx: -0.5, hx: 0.1 }], [0.42, { upx: 0.16, aRx: -1.45, eRx: -0.1 }], [0.55, { aRx: -0.9, eRx: -0.8, hx: -0.3 }], [0.85, { aRx: 0.15, aRz: -0.45, eRx: -1.6, aLx: 0.15, aLz: 0.45, eLx: -1.6, hx: -0.3, hy: 0.2 }], [1, {}]]), u > 0.55 && u < 0.85 ? { hy: 0.35 * sn(t * 3) } : {});
-        // lock, tag on or off: reach in, a few small moves at the handle, step back
-        return add(kf(u, [[0, { aRx: -0.6 }], [0.3, { upx: 0.18, knee: 0.08, aRx: -1.3, aRz: -0.1, eRx: -0.7, aLx: -1.0, eLx: -0.9, hx: 0.35 }], [0.75, { upx: 0.2, knee: 0.08, aRx: -1.35, aRz: -0.05, eRx: -0.6, aLx: -1.05, eLx: -0.85, hx: 0.35 }], [1, { aRx: -0.5, eRx: -0.4, hx: 0.1 }]]), u > 0.35 && u < 0.72 ? { eRy: 0.6 * sn(t * 13), eRx: 0.12 * sn(t * 7) } : {});
-      } },
+    // lock on or off the gate: reach in, a few small moves at the hasp, step back
+    lock: { props: (u, a) => (a === 'lock_on' ? u < 0.75 : u > 0.45) ? ['padlock'] : [],
+      f: (u, t) => add(kf(u, [[0, { aRx: -0.6 }], [0.3, { upx: 0.18, knee: 0.08, aRx: -1.3, aRz: -0.1, eRx: -0.7, aLx: -1.0, eLx: -0.9, hx: 0.35 }], [0.75, { upx: 0.2, knee: 0.08, aRx: -1.35, aRz: -0.05, eRx: -0.6, aLx: -1.05, eLx: -0.85, hx: 0.35 }], [1, { aRx: -0.5, eRx: -0.4, hx: 0.1 }]]), u > 0.35 && u < 0.72 ? { eRy: 0.6 * sn(t * 13), eRx: 0.12 * sn(t * 7) } : {}) },
     gate: { props: ['gloves'], f: (u, t, a) => add(kf(u, [[0, {}], [0.25, { upx: 0.15, aRx: -1.15, aRz: -0.35, eRx: -0.35, aLx: -1.15, aLz: 0.1, eLx: -0.6, upy: a === 'close' ? -0.35 : 0.35 }], [0.8, { upx: 0.22, aRx: -1.1, aRz: -0.45, eRx: -0.3, aLx: -1.1, aLz: 0.2, eLx: -0.5, upy: a === 'close' ? -0.5 : 0.5 }], [1, {}]]),
       u > 0.25 && u < 0.8 ? { stepV: 0.35, yaw: (a === 'close' ? -0.25 : 0.25) } : {}) },
     press: { props: ['gloves'], f: (u, t) => kf(u, [[0, { aRx: -0.5 }], [0.4, { upx: 0.1, aRx: -1.4, eRx: -0.45, hx: 0.15 }], [0.55, { upx: 0.14, aRx: -1.48, eRx: -0.05, hx: 0.15 }], [0.75, { aRx: -1.3, eRx: -0.5 }], [1, { aRx: -0.4 }]]) }
@@ -1763,7 +1792,8 @@
       canvas: o.canvas, tip: o.tip, zhint: o.zhint,
       hover: (x, y) => { hov = { x, y, dirty: true }; },
       pick: (x, y, type) => { const h = hit(x, y); showTip(h, x, y); o.onPick && o.onPick(h ? h.userData.key : null); if (type === 'touch') { clearTimeout(tipT); tipT = setTimeout(() => { o.tip.hidden = true; }, 2500); } },
-      onPan: () => { follow = false; stopWatch(); },
+      onPan: () => { follow = false; stopWatch(); if (close) lookEnd(true); },
+      onTurn: () => { if (!close) mine = true; },
       onUser: () => Scene.stopTour()
     });
     new ResizeObserver(() => Scene.resize()).observe(o.stage);
@@ -1803,8 +1833,10 @@
     T += dt; RDT = dt;
     // Follow Nic: over his shoulder from behind, so he and what he's working on are both in view and nothing
     // he's facing (bench, panel, a fence) ends up between him and the camera. Swings around slowly as he turns.
-    if (follow) { const g = K.cam.goal; g.t.set(w.tech.x, 1.0, w.tech.z); g.th += K.angd(followTh(w.tech), g.th) * Math.min(1, dt * 1.6); g.ph += (followPh(w.tech) - g.ph) * Math.min(1, dt * 2); }
-    if (watch && w.lead) { const g = K.cam.goal, G = w.lead; g.t.set(G.x, 1.6, G.z); g.th += K.angd(G.ry, g.th) * Math.min(1, dt * 3); }
+    // Once the player turns the camera (mine), it stays at their angle and only moves along with him.
+    if (close) closeStep(w);
+    else if (follow) { const g = K.cam.goal; g.t.set(w.tech.x, 1.0, w.tech.z); if (!mine) { g.th += K.angd(followTh(w.tech), g.th) * Math.min(1, dt * 1.6); g.ph += (followPh(w.tech) - g.ph) * Math.min(1, dt * 2); } }
+    else if (watch && w.lead) { const g = K.cam.goal, G = w.lead; g.t.set(G.x, 1.6, G.z); if (!mine) g.th += K.angd(G.ry, g.th) * Math.min(1, dt * 3); }
     if (tour) tourStep(w, dt);
     if (MISC.waveT > 0) MISC.waveT = Math.max(0, MISC.waveT - dt);
     K.camUpdate(dt);
@@ -1812,6 +1844,7 @@
     updFade(dt);
     K.shadowFollow(K.cam.cur.t, K.cam.cur.r);
     poseAll(sdt, w, plc);
+    MISC.tech.g.visible = !(close && Math.hypot(K.camera.position.x - w.tech.x, K.camera.position.z - w.tech.z) < 1.1);
     updBubbles(dt);
     if (ping.visible) { ping.userData.t += dt; const u = ping.userData.t / 2.4; ping.material.opacity = Math.max(0, 1 - u) * (0.6 + 0.4 * Math.sin(T * 10)); const s = 0.25 + 0.15 * Math.sin(T * 6); ping.scale.set(s, s, s); if (u >= 1) ping.visible = false; }
     K.renderer.render(scene, K.camera);
@@ -1830,6 +1863,7 @@
     updTech(w, sdt);
     updDevices(w, sdt);
     updZones(w, sdt);
+    updTerminals(w);
     updMisc(w, plc, sdt, sdt);
     arcs(w, sdt);
   }
@@ -1847,6 +1881,11 @@
   const followPh = t => inFence(t) ? 0.5 : CAMS.tech.ph;
   Scene.view = function (name, snap) {
     const c = CAMS[name]; if (!c) return;
+    close = null; closeTell();
+    // round 11: turn the camera yourself and it stays at that angle, through Follow Nic and the Group Lead too.
+    // Picking the view you're already on, or one of the fixed views, puts it back to the usual angle
+    if ((name === 'tech' && follow) || (name === 'lead' && watch) || (name !== 'tech' && name !== 'lead')) mine = false;
+    const keep = mine && curW ? { th: K.cam.goal.th, ph: K.cam.goal.ph } : null;
     follow = name === 'tech'; tour = name === 'tour' ? { i: -1, t: 99 } : null; K.cam.rate = tour ? 1.4 : name === 'lead' ? 2.6 : 6;
     if (name === 'lead') { if (!watch) quipHide(); watch = true; Q.t = 0; Q.next = 0.9; Q.text = nextQuip(); } else stopWatch();
     if (follow) MISC.waveT = 2.6;
@@ -1854,9 +1893,80 @@
     const G = name === 'lead' && curW && curW.lead;
     const t = follow && curW ? V3(curW.tech.x, 1.0, curW.tech.z) : G ? V3(G.x, 1.6, G.z) : V3(c.t[0], c.t[1], c.t[2]);
     const th = follow && curW ? K.cam.cur.th + K.angd(followTh(curW.tech), K.cam.cur.th) : G ? K.cam.cur.th + K.angd(G.ry, K.cam.cur.th) : c.th + (portrait(c) ? PI / 2 : 0);
-    K.setGoal({ t, r: camR(c), th, ph: follow && curW ? followPh(curW.tech) : c.ph }, snap);
+    K.setGoal({ t, r: keep && G ? Math.max(camR(c), 2.4) : camR(c), th, ph: follow && curW ? followPh(curW.tech) : c.ph }, snap);
+    if (keep) Object.assign(K.cam.goal, keep);
     Scene.onView && Scene.onView(name);
   };
+  // ---------- round 11: Look zooms the camera in on the part, from about where Nic stands ----------
+  // It checks a ring of angles and takes the clear one nearest to Nic's own line of sight, so nothing sits in front of the part.
+  // If the trouble is further along (a cut cable), it slides over to it once he's had his look. Walking off, Back, or any view button ends it.
+  let mine = false, close = null;
+  const closeTell = () => Scene.onLook && Scene.onLook(close ? close.arg : null);
+  function lookSpot(w, arg) {
+    const T = L.TT, wp = o => { o.updateMatrixWorld(true); return o.getWorldPosition(V3(0, 0, 0)); };
+    const pal = s => { const p = Line.palletPos(s); return { t: V3(p.x, p.y + 0.08, p.z), r: 1.15, phs: [0.6, 0.8, 0.4, 1.0] }; };
+    if (arg === 'nest' || arg === 'weldnest') return { t: V3(T.x, 0.86, T.z + (arg === 'nest' ? 1 : -1) * T.nestOff), r: 1.15, phs: [0.65, 0.85, 0.45] };
+    if (arg === 'pal30') return pal(L.CV.s30);
+    if (arg === 'pal40') return pal(L.CV.s40);
+    const io = IO.byTag[arg];
+    if (io || arg === 'ZA_IO' || arg === 'ZB_IO') { // a terminal, or the whole row of them
+      const B = MISC['tb' + (io ? io.drop : arg.slice(0, 2))], n = V3(0, 0, 1).applyQuaternion(B.g.getWorldQuaternion(new THREE.Quaternion())), bad = B.pts.find(p => w.links[p.tag].looseSig);
+      const see = tag => B.g.localToWorld(B.at(tag).clone()), th = Math.atan2(n.x, n.z);
+      return io ? { t: see(arg), r: 0.3, th: th + 0.25, ph: 1.3 } : { t: B.g.localToWorld(V3(-0.02, 1.2, 0.05)), r: 0.95, th, ph: 1.4, then: bad ? { t: see(bad.tag), r: 0.3, th: th + 0.3, ph: 1.3 } : null };
+    }
+    const D = DEV[arg]; if (!D) return null;
+    const t = arg === 'LC-101' ? V3(T.x, 1.0, L.LC_Z) : wp(D.g), lk = D.p && w.links[D.p.tag];
+    const o = { t, r: arg === 'LC-101' ? 2.2 : 0.36, phs: [1.15, 1.35, 0.9, 1.5, 0.6], face: D.dirt ? V3(0, 0, 1).applyQuaternion(D.g.getWorldQuaternion(new THREE.Quaternion())) : null };
+    if (lk && !lk.cable && D.cut) { const a = wp(D.cut.children[2]), b = wp(D.cut.children[3]); o.then = { t: a.add(b).multiplyScalar(0.5), r: 0.3, phs: [0.9, 0.6, 1.15, 1.35] }; }
+    return o;
+  }
+  // the clear angle nearest to Nic's line of sight. o.th set means the angle is already known
+  function clearAngle(w, o) {
+    if (o.th != null) return o;
+    const t = o.t, nic = Math.atan2(w.tech.x - t.x, w.tech.z - t.z), skip = [MISC.tech.g, MISC.insp.g], c = V3(0, 0, 0), dir = V3(0, 0, 0), u = V3(0, 1, 0), side = V3(0, 0, 0);
+    const walls = HOV.filter(m => m.isMesh && !m.userData.see && shown(m) && !skip.some(g => { for (let x = m; x; x = x.parent) if (x === g) return true; return false; }));
+    let best = null;
+    o.phs.forEach((ph, pi) => { for (let i = 0; i < 16; i++) {
+      const th = nic + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * PI / 8;
+      dir.set(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); c.copy(t).addScaledVector(dir, o.r);
+      if (c.y < 0.12) continue;
+      // looking right down the barrel or at its back shows less than a three quarter view of the face
+      const f = o.face ? Math.abs(dir.dot(o.face) - 0.5) * 1.6 : 0, base = f + Math.ceil(i / 2) * 0.12 + pi * 0.12;
+      if (best && base >= best.s) continue;
+      side.crossVectors(dir, u).normalize();
+      let hits = 0;
+      for (const [sx, sy] of [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12]]) {
+        ray.set(c.clone().addScaledVector(side, sx * o.r), dir.clone().negate()); ray.far = o.r - Math.min(0.1, o.r * 0.25);
+        if (sy) ray.ray.origin.y += sy * o.r;
+        if (ray.intersectObjects(walls, false).length) hits += sx || sy ? 1 : 3;
+      }
+      ray.far = Infinity;
+      const s1 = base + hits * 0.8;
+      if (!best || s1 < best.s) best = { s: s1, th, ph };
+    } });
+    return { t, r: o.r, th: best.th, ph: best.ph };
+  }
+  const closeGo = o => { K.cam.rate = 4.5; K.setGoal(o); };
+  Scene.look = function (arg) {
+    if (!Scene.ok || !curW) return false;
+    const o = lookSpot(curW, arg); if (!o) return false;
+    if (tour) Scene.stopTour();
+    const g = K.cam.goal, back = close ? close.back : { t: g.t.clone(), r: g.r, th: g.th, ph: g.ph, rate: K.cam.rate };
+    close = { arg, back, then: o.then, w: curW };
+    closeGo(clearAngle(curW, o)); closeTell();
+    return true;
+  };
+  function closeStep(w) {
+    if (close.w !== w || w.tech.path.length) return lookEnd();
+    if (close.then && !w.tech.act) { const n = close.then; close.then = null; closeGo(clearAngle(w, n)); }
+  }
+  function lookEnd(stay) {
+    if (!close) return;
+    const b = close.back; close = null; K.cam.rate = b.rate;
+    if (!stay) K.setGoal(b);
+    closeTell();
+  }
+  Scene.lookEnd = () => lookEnd();
   // tour: glides between the busy spots on its own, any drag or zoom hands the camera back
   let tour = null;
   const TOUR = [
@@ -1926,17 +2036,17 @@
   Scene.focusDev = function (dev) {
     const D = DEV[dev]; if (!D) return false;
     D.g.updateMatrixWorld(true); const p = D.g.getWorldPosition(V3(0, 0, 0));
-    follow = false; stopWatch();
+    follow = false; stopWatch(); close = null; closeTell();
     const g = K.cam.goal; K.setGoal({ t: p, r: 2.2, th: g.th, ph: clamp(g.ph, 0.85, 1.2) });
     ping.position.copy(p); ping.visible = true; ping.userData.t = 0;
     return true;
   };
-  Scene.reset = function () { clearPools(); curW = null; };
+  Scene.reset = function () { clearPools(); curW = null; lookEnd(); };
   Scene.resize = function () {
     if (!K || !K.renderer) return;
     const w = O.stage.clientWidth, h = O.stage.clientHeight; if (!w || !h) return;
     K.renderer.setSize(w, h, false); K.camera.aspect = w / h; K.camera.updateProjectionMatrix();
   };
-  Scene.debug = () => ({ DEV, ROB, MISC, HOV, POOL, K, ZN, BITS, WORK, AQ, nextBit, LEAD, LEAD_BITS, Q, get watch() { return watch; }, get OCC() { return OCC; } });
+  Scene.debug = () => ({ DEV, ROB, MISC, HOV, POOL, K, ZN, BITS, WORK, AQ, nextBit, LEAD, LEAD_BITS, Q, get watch() { return watch; }, get close() { return close; }, get mine() { return mine; }, get OCC() { return OCC; } });
   Scene.pose = function (sdt, w, plc) { if (w !== curW) { clearPools(); curW = w; } T += sdt; RDT = sdt; poseAll(sdt, w, plc); scene.updateMatrixWorld(true); };
 })(typeof window !== 'undefined' ? window : globalThis);

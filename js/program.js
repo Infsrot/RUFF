@@ -157,10 +157,12 @@ RC: Green lamp tells the dog it may load: table locked at a stop and no start wa
 %: XIC(Line_Auto)EQU(ST1_Step,0)XIC(TT_InPos)XIC(TT_Pin_In)XIO(ST1_StartReq)OTE(ST1_LoadOK_Lamp);
 RC: Both start buttons together latch a start request.
 %: XIC(ST1_StartPB_L)XIC(ST1_StartPB_R)XIC(Line_Auto)EQU(ST1_Step,0)OTL(ST1_StartReq);
+RC: Start got pressed on an empty nest. Reset forgets it, so the green lamp comes back and the dog can load.
+%: XIC(Reset_Pulse)EQU(ST1_Step,0)XIO(ST1_Leg1_Seated)XIO(ST1_Leg2_Seated)XIO(ST1_Leg3_Seated)XIO(ST1_Leg4_Seated)OTU(ST1_StartReq);
 RC: Step 0 to 10. Start waiting, all legs seated, curtain clear, weld side empty, table locked.
 %: XIC(ST1_Run)EQU(ST1_Step,0)XIC(ST1_StartReq)XIC(ST1_AllSeated)XIC(ST1_LC_Clear)XIC(TT_Back_Clear)XIC(TT_InPos)XIC(TT_Pin_In)MOV(10,ST1_Step);
-RC: Steps 10 to 25. Hold the lock pin out.
-%: [EQU(ST1_Step,10),EQU(ST1_Step,20),EQU(ST1_Step,25)]XIC(ST1_Run)OTE(TT_Unlock_Sol);
+RC: Steps 10 to 25. Hold the lock pin out until the table is at the next stop.
+%: [EQU(ST1_Step,10),EQU(ST1_Step,20),EQU(ST1_Step,25)XIO(TT_InPos)]XIC(ST1_Run)OTE(TT_Unlock_Sol);
 RC: Step 10 to 20. Pin is out.
 %: XIC(ST1_Run)EQU(ST1_Step,10)XIC(TT_Pin_Out)MOV(20,ST1_Step);
 RC: Steps 20 and 25. Run the table. Curtain blocked stops it.
@@ -206,6 +208,8 @@ RC: Welded legs waiting but no pallet at the stop for 20 s.
 RC: Step 10. Robot arm 3 runs program 1, nest to pallet.
 %: EQU(ST3_Step,10)MOV(1,Arm3.Cmd_Prog);
 %: EQU(ST3_Step,10)XIC(ST3_Run)OTE(Arm3.Cmd_Start);
+RC: Robot arm 3 won't place on a pallet that already has legs (fault code 24). Reset sends that pallet on, so the next one can come in empty.
+%: EQU(ST3_Step,10)XIC(Reset_Pulse)EQU(Arm3.Sts_Code,24)MOV(30,ST3_Step);
 RC: Step 10 to 20. Robot arm 3 is done.
 %: XIC(ST3_Run)EQU(ST3_Step,10)XIC(Arm3.Sts_Done)MOV(20,ST3_Step);
 RC: Step 20. The weld nest sensor has to read empty for half a second.

@@ -754,7 +754,7 @@
     cam.position.set(c.t.x + c.r * Math.sin(c.ph) * Math.sin(c.th), c.t.y + c.r * Math.cos(c.ph), c.t.z + c.r * Math.sin(c.ph) * Math.cos(c.th));
     cam.lookAt(c.t);
   };
-  K.zoomBy = k => { const g = K.cam.goal; g.r = clamp(g.r * k, 0.8, 34); };
+  K.zoomBy = k => { const g = K.cam.goal; g.r = clamp(g.r * k, Math.min(0.8, g.r), 34); };
   K.controls = function (o) {
     const cv = o.canvas, ROT = 0.0045, ptr = new Map(); let pinch = 0, mid = null, downAt = null, panning = false;
     const pan = (dx, dy) => {
@@ -776,12 +776,15 @@
       const p = ptr.get(e.pointerId), g = K.cam.goal, dx = e.clientX - p.x, dy = e.clientY - p.y;
       if (ptr.size === 1) {
         if (panning) pan(dx, dy);
-        else { g.th -= dx * ROT; g.ph = clamp(g.ph - dy * ROT, 0.03, 1.52); }
+        else {
+          g.th -= dx * ROT; g.ph = clamp(g.ph - dy * ROT, 0.03, 1.52);
+          if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) >= 6) o.onTurn && o.onTurn(); // a real drag, not a shaky click
+        }
       }
       p.x = e.clientX; p.y = e.clientY;
       if (ptr.size === 2) {
         const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        if (pinch) g.r = clamp(g.r * pinch / d, 0.8, 30);
+        if (pinch) g.r = clamp(g.r * pinch / d, Math.min(0.8, g.r), 30);
         if (mid) pan(m.x - mid.x, m.y - mid.y);
         pinch = d; mid = m;
       }
