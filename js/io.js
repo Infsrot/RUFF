@@ -92,19 +92,35 @@
   DOG.nm = t => t == null ? t : String(t).replace(NM_RE, (m, a, k) => a + NAMES[k]).replace(RB_RE, (m, a, k) => a + ROBOT_NAMES[k])
     .replace(/\b([A-Z][a-z]+) \1\b/g, '$1'); // "Conveyor PE-351" would read "Conveyor Conveyor eye"
   DOG.NAMES = NAMES; DOG.ROBOT_NAMES = ROBOT_NAMES;
+  // round 11: abbreviations spelled out. The first one of a kind in a list shows its full name next to it.
+  const KIND = { PX: 'proximity sensor', PE: 'photo eye', PB: 'push button', LC: 'light curtain', SW: 'switch', DS: 'disconnect switch', PS: 'pressure switch', SR: 'safety relay', OL: 'motor overload',
+    LS: 'level switch', RX: 'radio receiver', TX: 'radio transmitter', SOL: 'solenoid valve', M: 'motor', LT: 'light' };
+  const AREA = { ZA: 'zone A', ZB: 'zone B', ST1: 'station 1', ST2: 'station 2', ST3: 'station 3', ST4: 'station 4', ST5: 'station 5', TT: 'turntable', CV: 'conveyor', BC: 'body conveyor', BF1: 'bolt feeder 1', BF2: 'bolt feeder 2' };
+  DOG.FULL = {
+    KIND, AREA,
+    card: (drop, slot) => `${AREA[drop].replace('z', 'Z')} I/O card #${slot}`,
+    addr: p => `${AREA[p.drop].replace('z', 'Z')} I/O card #${p.slot}, ${p.dir === 'I' ? 'input' : 'output'} point ${p.pt}`,
+    // what's new in this I/O point's tag and device name, given the prefixes already explained
+    point(p, seen) {
+      const a = p.tag.split('_')[0], d = p.dev.split('-')[0], out = [];
+      if (AREA[a] && !seen.has(a)) { seen.add(a); out.push(`${a} = ${AREA[a]}`); }
+      if (KIND[d] && !seen.has(d)) { seen.add(d); out.push(`${d} = ${KIND[d]}`); }
+      return out.join(', ');
+    }
+  };
   const DROPS = {
     ZA: { name: 'ZA_IO', box: 'ZA_IO', desc: 'Zone A remote I/O drop (turntable, weld, transfer, conveyor)', zone: 'A' },
     ZB: { name: 'ZB_IO', box: 'ZB_IO', desc: 'Zone B remote I/O drop (marriage, bolt feed, test pad)', zone: 'B' }
   };
   // field power fuse per input module: drop+slot
   const FUSE = { ZA1: 'F1', ZA2: 'F2', ZA4: 'F3', ZB1: 'F11', ZB2: 'F12', ZB3: 'F13' };
-  // Where a device sits: inside a fence (needs LOTO) or outside
+  // Where a device sits: inside a fence (needs the gate open and locked) or outside
   const LOC = {
     ST1: { name: 'ST1 load side', zone: null }, ST2: { name: 'Inside zone A by the weld nest', zone: 'A' },
     ST3: { name: 'Inside zone A by the ST3 stop', zone: 'A' }, PE: { name: 'Conveyor between the zones', zone: null },
     ST4: { name: 'Inside zone B at the marriage nest', zone: 'B' }, ST5: { name: 'ST5 test pad', zone: null },
     BF: { name: 'Bolt feeders', zone: null }, GATE_A: { name: 'Zone A gate', zone: null }, GATE_B: { name: 'Zone B gate', zone: null },
-    LOTO_A: { name: 'Zone A LOTO point', zone: null }, LOTO_B: { name: 'Zone B LOTO point', zone: null }, PANEL: { name: 'Main panel', zone: null }
+    LOTO_A: { name: 'Zone A power post', zone: null }, LOTO_B: { name: 'Zone B power post', zone: null }, PANEL: { name: 'Main panel', zone: null }
   };
 
   const points = RAW.map(r => {

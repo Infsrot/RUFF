@@ -37,8 +37,13 @@
     // round 8: the Maintenance Group Lead walks the dogs' roam paths too, plus three spots of his own: home (LH) by the
     // new hire square, the plant (LP) and the fish tank on the front walk (LT). He never goes to CK, that's the new dogs' spot
     // LF is where he steps off the front walk to wait for the one-lane stretch by the door (E1, E2) to clear
-    LEADW: { home: 'LH', v: 0.95, ry: -0.25, N: { LH: [10.15, -0.2], LP: [9.6, -1.75], LT: [4.55, 5.85], LF: [8.0, 3.85] },
-      E: [['LH', 'Y0'], ['LH', 'E1'], ['LH', 'LP'], ['LP', 'Y1'], ['LT', 'P3'], ['LF', 'E2'], ['LF', 'P2']],
+    // round 11: the W spots are where he stands to watch Nic work a fault. They sit off to the side of every one of Nic's walkways.
+    // stand: which one goes with each place Nic works
+    LEADW: { home: 'LH', v: 0.95, hurry: 1.75, ry: -0.25, N: { LH: [10.15, -0.2], LP: [9.6, -1.75], LT: [4.55, 5.85], LF: [8.0, 3.85],
+        W1: [-6.2, 4.4], WA: [-1.58, 2.1], WB: [1.25, 1.75], W5: [6.0, 4.0], Wa: [-2.2, 3.9], Wb: [2.3, 3.45] },
+      E: [['LH', 'Y0'], ['LH', 'E1'], ['LH', 'LP'], ['LP', 'Y1'], ['LT', 'P3'], ['LF', 'E2'], ['LF', 'P2'],
+        ['P7', 'W1'], ['Wa', 'W1'], ['P7', 'Wa'], ['P6', 'Wa'], ['Wa', 'WA'], ['WA', 'WB'], ['Q', 'Wb'], ['Wb', 'WB'], ['W5', 'P2'], ['W5', 'P3']],
+      stand: { ST1: 'W1', GATE_A: 'WA', ST2: 'WA', ST3: 'WA', IN_A: 'WA', W_A: 'WA', ZA_IO: 'WA', PE: 'WA', ZB_IO: 'WB', GATE_B: 'WB', ST4: 'WB', IN_B: 'WB', ST5: 'W5' },
       touch: { LP: { p: [10.3, -2.2], bits: ['plant'] }, LT: { p: [3.6, 5.4], bits: ['knock', 'fish'] } } },
     FEEDER: { BF1: { x: 6.25, z: -1.0 }, BF2: { x: 6.25, z: -2.6 } },
     ZONE_A: { x0: -8.6, x1: -2.4, z0: -2.6, z1: 1.0 },
@@ -130,7 +135,7 @@
       t: 0, L, links: {}, legs: [], pallets: [], carriers: [], pdogs: [], bolts: [], log: [],
       tt: { ang: 0, vel: 0, pin: 1, sides: [[null, null, null, null], [null, null, null, null]] },
       zones: { A: zone(), B: zone() },
-      rob: {}, out: {}, press: {}, counters: { violations: 0, trySkips: 0, swaps: 0, built: 0 },
+      rob: {}, out: {}, press: {}, counters: { swaps: 0, built: 0 }, halt: 0,
       feeders: { BF1: { level: 1, last: 0 }, BF2: { level: 1, last: 0 } },
       pending: {}, intrude: { ST1: 0 }, bodySeq: 0, hireCount: 0
     };
@@ -152,7 +157,7 @@
     w.lead = { x: LH[0], z: LH[1], ry: L.LEADW.ry, v: 0, phase: 0, at: 'LH', from: null, tgt: null, edge: null, route: null, pause: 3, bit: null, bt: 0, seed: 0, bag: [], hold: 0, face: null, next: null, legs: 0, goal: null, wander: 0, home: 0, hiT: 0, bits: 0, trips: 0 };
     return w;
   }
-  function zone() { return { disc: 1, lock: 0, tag: 0, air: 1, airP: 90, gate: 1, tried: 0, estop: 0, lockedAt: 0 }; }
+  function zone() { return { disc: 1, lock: 0, air: 1, airP: 90, gate: 1, estop: 0 }; }
   function newLeg(w) { const g = { id: ids++, where: 'rack', p: V(0, 0, 0), rx: PI / 2, ry: 0, rz: 0, welded: 0, weldP: 0, crooked: 0, shifted: 0 }; w.legs.push(g); return g; }
   function newCarrier(w, z) {
     const b = { id: ++w.bodySeq, legs: [null, null, null, null], bolts: [0, 0, 0, 0, 0, 0, 0, 0] };
@@ -265,16 +270,17 @@
       const tgt = ttInPos(w) ? 1 : 0.3;
       T.pin = T.pin < tgt ? Math.min(tgt, T.pin + dt / 0.3) : Math.max(tgt, T.pin - dt / 0.3);
     }
-    const run = o.TT_Run && pw && T.pin < 0.05;
+    const run = o.TT_Run && pw && !w.halt && T.pin < 0.05;
     const k0 = Math.floor(T.ang / PI + 1e-6), u = T.ang / PI - k0;
     if (run) {
       const sp = 1.05 * (0.12 + 0.88 * Math.sin(PI * Math.min(1, Math.max(0, u))));
       T.vel += (sp - T.vel) * Math.min(1, dt * 8);
       T.ang += T.vel * dt;
     } else {
-      // settles into the nearest stop if close, otherwise coasts down
+      // settles into the stop just ahead if close, otherwise coasts down. It never rolls back to the stop it left: that used to
+      // tell the PLC the turn was finished with the fresh legs still out front, and Robot arm 1 faulted on every reset after
       const near = Math.round(T.ang / PI) * PI, d = angd(near, T.ang);
-      if (Math.abs(d) < 0.3) { T.vel = 0; T.ang += d * Math.min(1, dt * 6); }
+      if (d < 0.3 && d > -0.03) { T.vel = 0; T.ang += d * Math.min(1, dt * 6); }
       else { T.vel = Math.max(0, T.vel - dt * 3); T.ang += T.vel * dt; }
     }
     if (T.ang > 4 * PI) T.ang -= 4 * PI;
@@ -289,7 +295,7 @@
 
   // ---------- conveyors ----------
   function conveyor(w, dt) {
-    const C = L.CV, run = w.out.CV_Run && !w.cvTripped;
+    const C = L.CV, run = w.out.CV_Run && !w.cvTripped && !w.halt;
     w.cvMove = run ? (w.cvMove || 0) + dt : w.cvMove || 0;
     const ord = w.pallets.slice().sort((a, b) => b.s - a.s);
     for (let pass = 0; pass < 2; pass++) ord.forEach(p => {
@@ -326,7 +332,7 @@
       });
     });
     // body conveyor
-    const brun = w.out.BC_Run && zonePower(w, 'B');
+    const brun = w.out.BC_Run && zonePower(w, 'B') && !w.halt;
     const cs = w.carriers.slice().sort((a, b) => b.z - a.z);
     cs.forEach(c => {
       if (c.state === 'gone') { c.t += dt; c.y = L.BC.y - Math.min(0.5, c.t * 0.4); return; }
@@ -358,7 +364,7 @@
       F.last = on ? 1 : 0;
     });
     w.bolts.forEach(b => {
-      if (b.where !== 'tube') return;
+      if (b.where !== 'tube' || w.halt) return;
       b.t += dt / 0.9;
       if (b.t >= 1) { b.where = 'nose'; w.rob[b.rob].nose = 1; w.rob[b.rob].noseBolt = b; }
     });
@@ -458,16 +464,19 @@
     r.st = 'ret';
   }
   function robot(w, r, dt, plc) {
-    const io = (plc && plc.v[r.id]) || DUMMY, pw = zonePower(w, r.zone);
+    const io = (plc && plc.v[r.id]) || DUMMY, Z = w.zones[r.zone], pw = !!(Z.disc && !Z.estop);
     if (!pw && r.st !== 'fault') { r.prev = r.st; r.st = 'fault'; r.code = 1; r.msg = `Servo power off. Zone ${r.zone} safety circuit open or disconnect off.`; }
     if (io.Cmd_Reset && r.st === 'fault' && pw) { r.st = r.prev || 'idle'; r.prev = null; r.code = 0; r.msg = ''; if (r.st === 'idle' && !near(r.tcp, r.homeP)) r.path = [{ p: Object.assign({}, r.homeP), d: 1.5 }], r.st = 'ret'; }
     const start = io.Cmd_Start ? 1 : 0, rel = io.Cmd_Release ? 1 : 0;
-    if (r.st === 'idle' && start && !r.lastStart) buildProg(w, r, io.Cmd_Prog | 0);
-    else if (r.st === 'done' && r.kind !== 'grip' && !start) r.st = 'idle';
+    // a finished job stays finished while the line is stopped. It used to go idle, and the restart ran the same job on a nest that was already empty
+    const auto = !(plc && plc.v.Line_Auto === 0);
+    if (w.halt) { /* a gate is open: hold still, right where it is. An open gate is a safe stop, not a robot fault */ }
+    else if (r.st === 'idle' && start && !r.lastStart) buildProg(w, r, io.Cmd_Prog | 0);
+    else if (r.st === 'done' && r.kind !== 'grip' && !start && auto) r.st = 'idle';
     else if (r.st === 'done' && r.hold && rel && !r.lastRel) releaseProg(w, r);
-    else if (r.st === 'done' && r.id === 'Arm3' && !start) r.st = 'idle';
-    r.lastStart = start; r.lastRel = rel;
-    const moving = (r.st === 'run' && start) || r.st === 'ret';
+    else if (r.st === 'done' && r.id === 'Arm3' && !start && auto) r.st = 'idle';
+    if (!w.halt) { r.lastStart = start; r.lastRel = rel; } else { r.lastStart = r.lastStart && start; r.lastRel = r.lastRel && rel; }
+    const moving = !w.halt && ((r.st === 'run' && start) || r.st === 'ret');
     if (moving) {
       if (!r.mv && r.path.length) { r.mv = r.path.shift(); r.el = 0; r.from = Object.assign({}, r.tcp); r.lpFrom = r.lp; if (r.mv.g != null) r.gripT = r.mv.g; if (r.mv.start) r.mv.start(); }
       if (r.mv) {
@@ -552,6 +561,8 @@
   }
   function dogStep(w, dt, plc) {
     const d = w.dog, hold = plc && plc.v.HMI_DogHold;
+    if (w.halt) { d.state = 'held'; d.waitMsg = 'stopped, a gate is open'; d.v = 0; return dogPose(w, dt); }
+    if (d.waitMsg === 'stopped, a gate is open') d.waitMsg = '';
     if (!d.cur && !d.q.length) dogPlan(w);
     if (!d.cur) {
       if (hold) { d.state = 'held'; d.v = Math.max(0, d.v - dt * 2); return dogPose(w, dt); }
@@ -625,6 +636,8 @@
   const SWING = 0.85;
   // how far Nic's body is from the nearest dog on the floor (finished dogs and the robot dog)
   function techGap(w, x, z) { let m = 9; w.pdogs.forEach(o => { if (o.y < 0.8) m = Math.min(m, rectGap(o, x, z)); }); return Math.min(m, rectGap(w.dog, x, z)) - TECH_R; }
+  // the Maintenance Group Lead is right in front of Nic and Nic's next step gets closer to him
+  const leadInWay = (w, x, z) => { const G = w.lead; if (!G) return false; const d = Math.hypot(G.x - x, G.z - z); return d < 0.53 && d < Math.hypot(G.x - w.tech.x, G.z - w.tech.z) - 1e-6; };
   // spots where Nic's walkways cross dog walkways: whoever is in first goes, the other waits at the edge (no one waits inside)
   const XING = [
     { x0: 4.3, x1: 5.8, z0: 1.9, z1: 2.95 },   // ST5 and BF walkways across the new-hire aisle (stops short of a dog turning in the last slot)
@@ -837,7 +850,7 @@
 
   // ---------- round 8: the Maintenance Group Lead walks the shop ----------
   // He walks the dogs' roam paths plus his own three spots, claims spots and paths like a dog does, brakes for whoever
-  // is ahead, and never sets foot on Nic's walkways, the new-hire aisle or inside a fence. Every few stops he heads home,
+  // is ahead, and never sets foot inside a fence. He only crosses Nic's walkways when he follows him to a fault (round 11). Every few stops he heads home,
   // and when a new dog is on its way to check in he heads home for it. At a stop he does one of his bits; at the plant
   // or the tank he turns to it and touches it. Bits are timed here so the screen and the tests see the same thing.
   const LBIT = { look: 5.2, radio: 5, watch: 3.8, beard: 4.4, tap: 4.2, stretch: 3.8, shrug: 2.6, nod: 3, hi: 3.4,
@@ -867,28 +880,40 @@
     startLeadBit(w, G, 'hi'); G.seed = Math.max(-0.9, Math.min(0.9, angd(Math.atan2(d.x - G.x, d.z - G.z), G.ry)));
     G.pause = Math.max(G.pause, 1);
   }
-  function leadStep(w, dt) {
-    const G = w.lead, LW = L.LEADW;
+  // round 11: an alarm is up and Nic is on his way to a job (or on it). Returns the spot to watch from, and keeps it until
+  // the line has been back in auto for a few seconds
+  function leadHelp(w, G, dt, plc) {
+    const S = L.LEADW.stand, t = w.tech, to = S[t.path.length ? t.dest : t.spot];
+    if (plc && (plc.v.Any_Alarm || (G.help && !plc.v.Line_Auto))) { G.helpT = 5; if (to) G.help = to; }
+    else if (G.help && (G.helpT -= dt) <= 0) { G.help = null; G.home = 1; G.goal = null; G.pause = 0.5; }
+    return G.help;
+  }
+  const isW = k => k[0] === 'W';
+  const LWATCH = ['watch', 'look', 'nod', 'beard', 'tap', 'radio'];
+  function leadStep(w, dt, plc) {
+    const G = w.lead, LW = L.LEADW, had = G.help, help = leadHelp(w, G, dt, plc);
+    if (help && !had) { G.bit = null; G.next = null; G.face = null; G.pause = 0; }
     // while you watch him face to face he stops and talks to you, but only for a bit and never in the one-lane stretch,
     // so leaving the camera on him can't park him in anyone's way. The camera keeps following once he walks on.
     G.holdT = G.hold ? (G.holdT || 0) + dt : 0;
-    const hold = G.hold && G.holdT < 12 && !G.run && !G.res && !G.req;
+    const hold = G.hold && !help && G.holdT < 12 && !G.run && !G.res && !G.req;
     if (G.bit) { G.bt += dt; if (G.bt >= LBIT[G.bit]) { G.bit = null; G.pause = Math.max(G.pause, 0.6 + rnd(w) * 1.6); } }
     // a new dog is on its way to check in and he is close enough to get back for it (the next stop over)
     const near = hops(LW.home)[G.tgt || G.at];
-    G.coming = w.pdogs.some(d => CALL[d.st]) && (G.coming || near <= 1);
+    G.coming = !help && w.pdogs.some(d => CALL[d.st]) && (G.coming || near <= 1);
     const call = G.coming;
     if (G.tgt) {
       if (hold) { G.v = 0; return; }
       const x0 = G.x, z0 = G.z, ph0 = G.phase;
-      const done = steer(w, G, dt, LW.v);
+      const done = steer(w, G, dt, help ? LW.hurry : LW.v);
       G.phase = ph0 + Math.hypot(G.x - x0, G.z - z0) / 0.6 * PI + (G.turnWait || G.v > 0.05 ? 0 : dt * 2);
       if (done) {
         G.at = G.tgt; G.tgt = null; G.edge = null; G.route = null; G.legs++;
         // walking the one-lane stretch: straight on to the next spot, no stopping
         if (G.run) { if (G.run.length) { leadGo(G, G.run.shift()); return; } G.run = null; G.res = null; }
         G.v = 0;
-        if (G.at === LW.home) { G.face = LW.ry; G.pause = 3 + rnd(w) * 6; if (G.home || G.goal === LW.home) G.goal = null; G.home = 0; G.trips++; if (!G.coming && rnd(w) < 0.85) G.next = pickLeadBit(w, G); }
+        if (help) { G.pause = 0; G.next = null; }
+        else if (G.at === LW.home) { G.face = LW.ry; G.pause = 3 + rnd(w) * 6; if (G.home || G.goal === LW.home) G.goal = null; G.home = 0; G.trips++; if (!G.coming && rnd(w) < 0.85) G.next = pickLeadBit(w, G); }
         else {
           const T = LW.touch[G.at], there = G.at === G.goal;
           G.pause = 0.8 + rnd(w) * 2.4;
@@ -909,16 +934,25 @@
       if (Math.abs(turn) > 0.02) { G.ry += Math.sign(turn) * Math.min(Math.abs(turn), dt * 2.4); G.phase += dt * 3; return; }
       G.face = null;
     }
+    if (help && G.at === help) {
+      // standing by: he keeps facing Nic, and does a quiet bit now and then
+      G.req = 0; G.rw = 0;
+      const h = Math.atan2(w.tech.x - G.x, w.tech.z - G.z);
+      if (!G.bit && Math.abs(angd(h, G.ry)) > 0.12) { G.face = h; return; }
+      if (!G.bit && (G.pause -= dt) <= 0) { startLeadBit(w, G, LWATCH[Math.floor(rnd(w) * LWATCH.length) % LWATCH.length]); G.pause = 3 + rnd(w) * 4; }
+      return;
+    }
+    if (help) { G.goal = help; G.home = 0; G.bit = null; G.next = null; }
     if (G.next) { startLeadBit(w, G, G.next); G.next = null; }
     if (G.bit || hold) return;
     // a new dog is checking in: he stays put and watches (it faces him, sits, waves a paw, he nods back)
-    if (w.pdogs.some(d => d.st === 'checkin')) { G.pause = Math.max(G.pause, 0.5); G.req = 0; return; }
+    if (!help && w.pdogs.some(d => d.st === 'checkin')) { G.pause = Math.max(G.pause, 0.5); G.req = 0; return; }
     if ((G.pause -= dt) > 0) return;
     // a new dog on its way to check in: head home and wait for it there
     if (call && G.at === LW.home) { G.pause = 0.5; G.req = 0; G.rw = 0; return; }
     if (G.at === LW.home && !G.goal) G.goal = LGO[Math.floor(rnd(w) * LGO.length) % LGO.length];
     const goal = call || G.home ? LW.home : G.goal;
-    let opts = (LADJ[G.at] || []).filter(k => LANE[k] ? runFree(w, G, G.at) : !nodeTaken(w, G, k) && !edgeTaken(w, G, ekey(G.at, k)));
+    let opts = (LADJ[G.at] || []).filter(k => (help || !isW(k) || isW(G.at)) && (LANE[k] ? runFree(w, G, G.at) : !nodeTaken(w, G, k) && !edgeTaken(w, G, ekey(G.at, k))));
     // his way goes through the one-lane stretch and it's busy: ask the dogs to clear it while he waits here (20 s at most)
     const wantLane = goal && (LADJ[G.at] || []).some(k => LANE[k] && hops(goal)[k] < hops(goal)[G.at]);
     if (wantLane && !opts.some(k => LANE[k])) {
@@ -959,8 +993,8 @@
     const z = INSIDE[dest];
     if (z) {
       const Z = w.zones[z];
-      if (!(Z.lock && Z.tag && !Z.disc && Z.airP < 5)) return { ok: false, why: `Zone ${z} isn\'t locked out. Turn the disconnect off, then lock, tag and dump the air first.` };
-      if (Z.gate) return { ok: false, why: `Zone ${z} gate is shut. Open it at the gate.` };
+      if (Z.gate) return { ok: false, why: `Zone ${z} gate is shut. Send Nic to the gate, open it and put your lock on it.` };
+      if (!Z.lock) return { ok: false, why: `Zone ${z} gate isn\'t locked out. Put your lock on it before going in.` };
     }
     if (t.spot === dest) return { ok: true };
     const from = t.spot || nearestNode(t);
@@ -998,8 +1032,11 @@
         const vmax = Math.min(top * Math.max(0.2, 1 - Math.max(0, a - 0.5) / 1.9), t.path.length === 1 ? Math.max(0.35, dist * 2.2) : 9);
         t.v += (vmax - t.v) * Math.min(1, dt * 5);
         const st = Math.min(dist, t.v * dt), nx = t.x + Math.sin(t.ry) * st, nz = t.z + Math.cos(t.ry) * st, g = techGap(w, nx, nz);
-        if ((!techMay(w, nx, nz) || (g < 0.11 && g < techGap(w, t.x, t.z) - 1e-6)) && (t.wait || 0) < 6) { t.wait = (t.wait || 0) + dt; t.v = 0; }
-        else { t.wait = 0; t.x = nx; t.z = nz; t.phase += st / 0.6 * PI; }
+        // waits for a dog in his way, 6 s at most (2.5 s when that dog is held or the line is stopped, since it can't move), then
+        // squeezes by. The wait only starts over once he's clear, or he'd get one step every 6 s past a parked dog
+        const inWay = !techMay(w, nx, nz) || (g < 0.11 && g < techGap(w, t.x, t.z) - 1e-6) || leadInWay(w, nx, nz);
+        if (inWay && (t.wait || 0) < (w.halt || w.dog.state === 'held' ? 2.5 : 6)) { t.wait = (t.wait || 0) + dt; t.v = 0; }
+        else { if (!inWay) t.wait = 0; t.x = nx; t.z = nz; t.phase += st / 0.6 * PI; }
       }
     } else {
       t.v *= Math.max(0, 1 - dt * 8);
@@ -1020,6 +1057,9 @@
     inputs(w, plc);
     plc.scan(dt * 1000);
     outputs(w, plc);
+    // round 11, nic's plant: open either gate and the whole line stops dead, robots, table, conveyors and the robot dog.
+    // It stays stopped after the gate shuts, until START puts it back in auto.
+    if (!w.zones.A.gate || !w.zones.B.gate) w.halt = 1; else if (w.halt && plc.v.Line_Auto !== 0) w.halt = 0;
     // HMI buttons are held for a few scans then released
     Object.keys(w.press).forEach(k => { if (w.press[k] > 0) { w.press[k] -= 1; if (w.press[k] <= 0) { delete w.press[k]; if (plc.v[k] !== undefined && typeof plc.v[k] === 'number') plc.v[k] = 0; } } });
     turntable(w, dt);
@@ -1027,7 +1067,7 @@
     Object.keys(w.rob).forEach(k => robot(w, w.rob[k], dt, plc));
     dogStep(w, dt, plc);
     pdogs(w, dt);
-    if (w.lead) leadStep(w, dt);
+    if (w.lead) leadStep(w, dt, plc);
     techStep(w, dt);
     if (plc.v.Dogs_Built) w.counters.built = plc.v.Dogs_Built.ACC;
   }
