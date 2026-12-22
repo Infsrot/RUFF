@@ -39,10 +39,12 @@
     // LF is where he steps off the front walk to wait for the one-lane stretch by the door (E1, E2) to clear
     // round 11: the W spots are where he stands to watch Nic work a fault. They sit off to the side of every one of Nic's walkways.
     // stand: which one goes with each place Nic works
-    LEADW: { home: 'LH', v: 0.95, hurry: 1.75, ry: -0.25, N: { LH: [10.15, -0.2], LP: [9.6, -1.75], LT: [4.55, 5.85], LF: [8.0, 3.85],
-        W1: [-6.2, 4.4], WA: [-1.58, 2.1], WB: [1.25, 1.75], W5: [6.0, 4.0], Wa: [-2.2, 3.9], Wb: [2.3, 3.45] },
+    LEADW: { home: 'LH', v: 0.95, ry: -0.25, N: { LH: [10.15, -0.2], LP: [9.6, -1.75], LT: [4.55, 5.85], LF: [8.0, 3.85],
+        W1: [-6.2, 4.4], WA: [-1.58, 2.1], WB: [1.25, 1.75], W5: [6.0, 4.0], Wa: [-2.45, 3.9], Wb: [2.3, 3.45] },
       E: [['LH', 'Y0'], ['LH', 'E1'], ['LH', 'LP'], ['LP', 'Y1'], ['LT', 'P3'], ['LF', 'E2'], ['LF', 'P2'],
-        ['P7', 'W1'], ['Wa', 'W1'], ['P7', 'Wa'], ['P6', 'Wa'], ['Wa', 'WA'], ['WA', 'WB'], ['Q', 'Wb'], ['Wb', 'WB'], ['W5', 'P2'], ['W5', 'P3']],
+        ['Wa', 'W1'], ['P7', 'Wa'], ['Wa', 'WA'], ['WA', 'WB'], ['Q', 'Wb'], ['Wb', 'WB'], ['W5', 'P2'], ['W5', 'P3']],
+      // round 12: short cuts he only takes when he's on his way to a fault
+      H: [['LF', 'W5'], ['E1', 'Y0'], ['E2', 'P1']],
       stand: { ST1: 'W1', GATE_A: 'WA', ST2: 'WA', ST3: 'WA', IN_A: 'WA', W_A: 'WA', ZA_IO: 'WA', PE: 'WA', ZB_IO: 'WB', GATE_B: 'WB', ST4: 'WB', IN_B: 'WB', ST5: 'W5' },
       touch: { LP: { p: [10.3, -2.2], bits: ['plant'] }, LT: { p: [3.6, 5.4], bits: ['knock', 'fish'] } } },
     FEEDER: { BF1: { x: 6.25, z: -1.0 }, BF2: { x: 6.25, z: -2.6 } },
@@ -797,6 +799,7 @@
     if (d.greet) return greet(w, d, dt);
     if (d.greetL) return greetLead(w, d, dt);
     if (d.tk) return trick(w, d, dt);
+    const lead = w.lead; if (lead && lead.way && lead.res.includes(d.at)) d.pause = Math.min(d.pause, 0); // he's coming through to a fault: move along
     if ((d.pause -= dt) > 0) return;
     if (d.leave && d.at === R.EXIT) { d.st = 'leave'; d.at = null; d.route = null; return; }
     let opts = (RADJ[d.at] || []).filter(k => k !== 'CK' && !nodeTaken(w, d, k) && !edgeTaken(w, d, ekey(d.at, k)));
@@ -888,11 +891,97 @@
     else if (G.help && (G.helpT -= dt) <= 0) { G.help = null; G.home = 1; G.goal = null; G.pause = 0.5; }
     return G.help;
   }
+  // round 12: on his way to a fault he takes the shortest way in one go at Nic's pace, no stops at the spots in between.
+  // The floor within 0.9 m of his paths is cut into 0.2 m cells. Every quarter second the cells get their distance to where
+  // he's going, with the dogs in the way counted in, and he heads for the farthest point down that slope he can see
+  const HE = L.LEADW.E.concat(L.LEADW.H, L.ROAM.E.filter(e => !e.includes('CK'))), CELL = 0.2, GX = -9, GZ = -6, GW = 110;
+  const onFloor = (x, z) => HE.some(([a, b]) => { const A = ALLN[a], B = ALLN[b], dx = B[0] - A[0], dz = B[1] - A[1], u = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - A[0] - u * dx, z - A[1] - u * dz) < 0.9; });
+  // things standing next to his paths [x0, z0, x1, z1]: main panel, bench, the two tank columns, the door frame and its post
+  const SOLID = [[-2.0, 3.7, 0, 4.2], [-0.1, 3.57, 1.7, 4.35], [2.88, 4.68, 4.32, 6.12], [-5.32, 4.68, -3.88, 6.12], [10.5, 0.5, 11, 3.9], [10.45, 0.15, 10.65, 0.35]];
+  const inSolid = (x, z) => SOLID.some(([a, b, c, d]) => x > a - 0.34 && x < c + 0.34 && z > b - 0.34 && z < d + 0.34);
+  // FLOOR: grid square -> number of the cell (-1 = off his floor). CX, CZ: where each cell is. NEXT: the cells around it and how far
+  const FLOOR = new Int16Array(GW * 70).fill(-1), CX = [], CZ = [];
+  for (let c = 0; c < FLOOR.length; c++) { const x = GX + (c % GW) * CELL, z = GZ + Math.floor(c / GW) * CELL; if (onFloor(x, z) && !inSolid(x, z)) { FLOOR[c] = CX.length; CX.push(x); CZ.push(z); } }
+  const NEXT = CX.map(() => []);
+  FLOOR.forEach((n, c) => { if (n >= 0) [1, -1, GW, -GW, GW + 1, GW - 1, 1 - GW, -GW - 1].forEach((o, i) => { const m = FLOOR[c + o]; if (m >= 0) NEXT[n].push([m, i < 4 ? 1 : 1.414]); }); });
+  const cellOn = (x, z) => { const n = FLOOR[Math.round((x - GX) / CELL) + GW * Math.round((z - GZ) / CELL)]; return n === undefined ? -1 : n; };
+  const cellAt = (x, z) => { let n = cellOn(x, z), m = 1e9; if (n < 0) CX.forEach((cx, k) => { const d = Math.hypot(cx - x, CZ[k] - z); if (d < m) { m = d; n = k; } }); return n; };
+  const NIC_GAP = 0.75; // center to center, a shoulder width of air between the two of them
+  // how much room he'd have at x, z in t seconds, when the dogs (ds) and Nic have moved on
+  function helpRoom(w, ds, x, z, t) {
+    const n = w.tech, nv = n.path.length ? n.v * t : 0;
+    let m = Math.hypot(x - n.x - Math.sin(n.ry) * nv, z - n.z - Math.cos(n.ry) * nv) - NIC_GAP;
+    for (const o of ds) { const u = (o.v || 0) * t, dx = x - Math.sin(o.ry) * u, dz = z - Math.cos(o.ry) * u; if (Math.abs(dx - o.x) < 1.2 && Math.abs(dz - o.z) < 1.2) m = Math.min(m, rectGap(o, dx, dz) - TECH_R); }
+    return m;
+  }
+  function helpPlan(w, G) {
+    const N = ALLN[G.help], goal = cellAt(N[0], N[1]), D = new Float32Array(CX.length).fill(1e9), cost = new Uint8Array(CX.length).fill(1), q = [[goal]];
+    const paint = (x, z, bad) => { for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const n = cellOn(x + i * CELL, z + j * CELL); if (n >= 0 && bad(CX[n], CZ[n])) cost[n] = 12; } };
+    // a dog that's walking and not close yet will be somewhere else by the time he gets there
+    // one standing still may turn around any second, so he leaves it room for that
+    floorDogs(w).forEach(o => { const go = o.v > 0.1; if (!go || Math.hypot(o.x - G.x, o.z - G.z) < 2) paint(o.x, o.z, (x, z) => go ? rectGap(o, x, z) < TECH_R + 0.14 : Math.hypot(x - o.x, z - o.z) < 0.78); });
+    const t = w.tech; if (Math.hypot(t.x - G.x, t.z - G.z) < 2.5) paint(t.x, t.z, (x, z) => Math.hypot(x - t.x, z - t.z) < NIC_GAP + 0.1);
+    // cells wait in buckets by distance, so the nearest always comes next
+    D[goal] = 0;
+    for (let b = 0; b < q.length; b++) if (q[b]) for (const c of q[b]) {
+      if (Math.floor(D[c]) !== b) continue;
+      for (const [n, l] of NEXT[c]) { const e = D[c] + l * cost[n]; if (e < D[n] - 1e-3) { D[n] = e; const k = Math.floor(e); (q[k] = q[k] || []).push(n); } }
+    }
+    const way = []; let c = cellAt(G.x, G.z);
+    while (c !== goal && way.length < 400) { let best = c, m = 1e9; for (const [n, l] of NEXT[c]) { const e = D[n] + l * cost[n]; if (e < m) { m = e; best = n; } } c = best; way.push([CX[c], CZ[c]]); }
+    way.push(N); G.way = way; G.hgoal = G.help; G.wayT = 0.25; G.aimT = 0;
+    // the spots he's about to pass are his, so the dogs stay off them
+    G.res = Object.keys(ALLN).filter(k => way.some(p => Math.hypot(p[0] - ALLN[k][0], p[1] - ALLN[k][1]) < 0.7));
+    G.at = null; G.tgt = G.help; G.edge = null; G.run = null; G.req = 0; G.rw = 0;
+  }
+  // is a straight walk to p at v m/s clear?
+  function helpLine(w, ds, G, p, v) {
+    const d = Math.hypot(p[0] - G.x, p[1] - G.z), n = Math.max(1, Math.ceil(d / 0.2));
+    for (let i = 1; i <= n; i++) { const x = G.x + (p[0] - G.x) * i / n, z = G.z + (p[1] - G.z) * i / n; if ((i > 2 && cellOn(x, z) < 0) || helpRoom(w, ds, x, z, d * i / n / v) < 0.1) return false; }
+    return true;
+  }
+  function helpWalk(w, G, dt) {
+    if (!G.way || G.hgoal !== G.help || (G.wayT -= dt) <= 0) helpPlan(w, G);
+    const way = G.way, N = ALLN[G.help], dist = Math.hypot(N[0] - G.x, N[1] - G.z);
+    if (dist < 0.04) { G.at = G.help; G.tgt = null; G.res = null; G.way = null; G.aim = null; G.v = 0; G.pause = 0; G.blk = 0; G.legs++; return; }
+    G.jog = way.length * CELL > 8 || (G.jog && way.length * CELL > 3) ? 1 : 0;
+    const top = G.jog ? JOG_V : WALK_V, v = Math.max(G.v, 0.8);
+    // looks ahead ten times a second: the farthest point on the way with a clear straight walk to it, or the next step, slower
+    const ds = floorDogs(w);
+    if ((G.aimT -= dt) <= 0 || !G.aim) {
+      G.aimT = 0.1; G.clear = false; G.aim = way[Math.min(2, way.length - 1)];
+      for (let i = Math.min(way.length - 1, 14); i >= 1 && !G.clear; i -= i > 6 ? 3 : 2) if (helpLine(w, ds, G, way[i], v)) { G.aim = way[i]; G.clear = true; }
+    }
+    const aim = way.length < 3 ? N : G.aim, clear = G.clear;
+    const head = Math.atan2(aim[0] - G.x, aim[1] - G.z), turn = angd(head, G.ry), a = Math.abs(turn);
+    G.ry += Math.sign(turn) * Math.min(a, dt * 7);
+    const vmax = Math.min(top * Math.max(0.2, 1 - Math.max(0, a - 0.5) / 1.9), Math.max(0.35, dist * 2.2), clear ? 9 : 0.8);
+    G.v += (vmax - G.v) * Math.min(1, dt * 5);
+    let st = Math.min(dist, G.v * dt);
+    // never into anyone or off his floor: if this step would, slide past on the nearest heading that won't. Boxed in for 4 s
+    // (it shouldn't happen) he squeezes by
+    const here = helpRoom(w, ds, G.x, G.z, 0), on = cellOn(G.x, G.z) >= 0;
+    const fine = h => { const x = G.x + Math.sin(h) * st, z = G.z + Math.cos(h) * st, r = helpRoom(w, ds, x, z, 0); return (r >= 0.03 || r >= here) && (!on || cellOn(x, z) >= 0); };
+    if (G.blk < 4 && !fine(G.ry)) {
+      const h = [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1].flatMap(o => [o, -o]).map(o => G.ry + o).sort((p, q) => Math.abs(angd(p, head)) - Math.abs(angd(q, head))).find(fine);
+      if (h === undefined) { st = 0; G.v = 0; G.blk += dt; } else { G.ry += angd(h, G.ry) * Math.min(1, dt * 12); G.x += Math.sin(h) * st; G.z += Math.cos(h) * st; G.phase += st / 0.6 * PI; return; }
+    } else if (here >= 0) G.blk = 0;
+    G.x += Math.sin(G.ry) * st; G.z += Math.cos(G.ry) * st; G.phase += st / 0.6 * PI;
+  }
+  // the line came back while he was still walking there: carry on from the nearest free spot (through the one-lane stretch if he's in it)
+  function helpDrop(w, G) {
+    G.res = null; G.tgt = null; G.way = null; G.aim = null; G.blk = 0;
+    const far = k => Math.hypot(ALLN[k][0] - G.x, ALLN[k][1] - G.z) + (nodeTaken(w, G, k) ? 3 : 0), k = Object.keys(LADJ).reduce((a, b) => far(b) < far(a) ? b : a);
+    G.tgt = k; G.from = null; G.edge = null; G.route = [ALLN[k]];
+    G.run = k === 'E1' ? ['E2', 'LF'] : k === 'E2' ? ['LF'] : null; G.res = G.run && [k].concat(G.run);
+  }
   const isW = k => k[0] === 'W';
   const LWATCH = ['watch', 'look', 'nod', 'beard', 'tap', 'radio'];
   function leadStep(w, dt, plc) {
     const G = w.lead, LW = L.LEADW, had = G.help, help = leadHelp(w, G, dt, plc);
     if (help && !had) { G.bit = null; G.next = null; G.face = null; G.pause = 0; }
+    if (help && G.at !== help) { G.bit = null; G.face = null; G.holdT = 0; G.coming = false; return helpWalk(w, G, dt); }
+    if (G.way) helpDrop(w, G);
     // while you watch him face to face he stops and talks to you, but only for a bit and never in the one-lane stretch,
     // so leaving the camera on him can't park him in anyone's way. The camera keeps following once he walks on.
     G.holdT = G.hold ? (G.holdT || 0) + dt : 0;
@@ -900,20 +989,19 @@
     if (G.bit) { G.bt += dt; if (G.bt >= LBIT[G.bit]) { G.bit = null; G.pause = Math.max(G.pause, 0.6 + rnd(w) * 1.6); } }
     // a new dog is on its way to check in and he is close enough to get back for it (the next stop over)
     const near = hops(LW.home)[G.tgt || G.at];
-    G.coming = !help && w.pdogs.some(d => CALL[d.st]) && (G.coming || near <= 1);
+    G.coming = w.pdogs.some(d => CALL[d.st]) && (G.coming || near <= 1);
     const call = G.coming;
     if (G.tgt) {
       if (hold) { G.v = 0; return; }
       const x0 = G.x, z0 = G.z, ph0 = G.phase;
-      const done = steer(w, G, dt, help ? LW.hurry : LW.v);
+      const done = steer(w, G, dt, LW.v);
       G.phase = ph0 + Math.hypot(G.x - x0, G.z - z0) / 0.6 * PI + (G.turnWait || G.v > 0.05 ? 0 : dt * 2);
       if (done) {
         G.at = G.tgt; G.tgt = null; G.edge = null; G.route = null; G.legs++;
         // walking the one-lane stretch: straight on to the next spot, no stopping
         if (G.run) { if (G.run.length) { leadGo(G, G.run.shift()); return; } G.run = null; G.res = null; }
         G.v = 0;
-        if (help) { G.pause = 0; G.next = null; }
-        else if (G.at === LW.home) { G.face = LW.ry; G.pause = 3 + rnd(w) * 6; if (G.home || G.goal === LW.home) G.goal = null; G.home = 0; G.trips++; if (!G.coming && rnd(w) < 0.85) G.next = pickLeadBit(w, G); }
+        if (G.at === LW.home) { G.face = LW.ry; G.pause = 3 + rnd(w) * 6; if (G.home || G.goal === LW.home) G.goal = null; G.home = 0; G.trips++; if (!G.coming && rnd(w) < 0.85) G.next = pickLeadBit(w, G); }
         else {
           const T = LW.touch[G.at], there = G.at === G.goal;
           G.pause = 0.8 + rnd(w) * 2.4;
@@ -934,7 +1022,7 @@
       if (Math.abs(turn) > 0.02) { G.ry += Math.sign(turn) * Math.min(Math.abs(turn), dt * 2.4); G.phase += dt * 3; return; }
       G.face = null;
     }
-    if (help && G.at === help) {
+    if (help) {
       // standing by: he keeps facing Nic, and does a quiet bit now and then
       G.req = 0; G.rw = 0;
       const h = Math.atan2(w.tech.x - G.x, w.tech.z - G.z);
@@ -942,17 +1030,16 @@
       if (!G.bit && (G.pause -= dt) <= 0) { startLeadBit(w, G, LWATCH[Math.floor(rnd(w) * LWATCH.length) % LWATCH.length]); G.pause = 3 + rnd(w) * 4; }
       return;
     }
-    if (help) { G.goal = help; G.home = 0; G.bit = null; G.next = null; }
     if (G.next) { startLeadBit(w, G, G.next); G.next = null; }
     if (G.bit || hold) return;
     // a new dog is checking in: he stays put and watches (it faces him, sits, waves a paw, he nods back)
-    if (!help && w.pdogs.some(d => d.st === 'checkin')) { G.pause = Math.max(G.pause, 0.5); G.req = 0; return; }
+    if (w.pdogs.some(d => d.st === 'checkin')) { G.pause = Math.max(G.pause, 0.5); G.req = 0; return; }
     if ((G.pause -= dt) > 0) return;
     // a new dog on its way to check in: head home and wait for it there
     if (call && G.at === LW.home) { G.pause = 0.5; G.req = 0; G.rw = 0; return; }
     if (G.at === LW.home && !G.goal) G.goal = LGO[Math.floor(rnd(w) * LGO.length) % LGO.length];
     const goal = call || G.home ? LW.home : G.goal;
-    let opts = (LADJ[G.at] || []).filter(k => (help || !isW(k) || isW(G.at)) && (LANE[k] ? runFree(w, G, G.at) : !nodeTaken(w, G, k) && !edgeTaken(w, G, ekey(G.at, k))));
+    let opts = (LADJ[G.at] || []).filter(k => (!isW(k) || isW(G.at)) && (LANE[k] ? runFree(w, G, G.at) : !nodeTaken(w, G, k) && !edgeTaken(w, G, ekey(G.at, k))));
     // his way goes through the one-lane stretch and it's busy: ask the dogs to clear it while he waits here (20 s at most)
     const wantLane = goal && (LADJ[G.at] || []).some(k => LANE[k] && hops(goal)[k] < hops(goal)[G.at]);
     if (wantLane && !opts.some(k => LANE[k])) {
