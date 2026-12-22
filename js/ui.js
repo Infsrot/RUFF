@@ -1,4 +1,4 @@
-// DOG page: sim loop, HMI, alarms, sequence, PLC editor, I/O, tech pad, shift.
+// DOG page: sim loop, HMI, alarms, sequence, I/O, tech pad, shift. The PLC tab's editor is ladder.js.
 (function () {
   const DOG = window.DOG, P = DOG.PLC, Line = DOG.Line, IO = DOG.IO;
   const $ = id => document.getElementById(id);
@@ -10,8 +10,8 @@
   const STOCK = P.parseProgram(STOCK_TEXT);
 
   // ---------- state ----------
-  let w, plc, game, speed = 1, paused = false, tab = 'hmi', undo = [], acc = 0, last = performance.now(), uiAt = 0;
-  const ui = { prog: 0, routine: 0, sel: null, edit: null, marks: null, flash: null, refList: null, chg: new Set(), delArm: false, ioSel: null };
+  let w, plc, game, speed = 1, paused = false, tab = 'hmi', acc = 0, last = performance.now(), uiAt = 0;
+  const ui = { ioSel: null };
 
   function newPLC(prog, keep) {
     const c = new P.Controller(prog, { ioAddrs: IO.addrs });
@@ -21,7 +21,7 @@
         if (a === undefined || !d0 || d0.type !== d1.type) return;
         c.v[k] = typeof a === 'object' ? Object.assign({}, a) : a;
       });
-      c.io = keep.io; c.forces = keep.forces;
+      Object.assign(c.io, keep.io); Object.assign(c.forces, keep.forces); // copied in, not swapped: the compiled rungs already hold on to c.io
     }
     return c;
   }
@@ -30,7 +30,6 @@
     return null;
   }
   function save() { try { const t = P.serialize(plc.prog); if (t === P.serialize(STOCK)) localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, t); } catch (e) { /* storage off */ } }
-  function snapshot() { undo.push(P.serialize(plc.prog)); if (undo.length > 40) undo.shift(); }
   const nm = x => (DOG.nm ? DOG.nm(x) : x); // round 6: plain names for devices and robots in anything a player reads
   function toast(msg) { const t = $('toast'); t.textContent = nm(msg); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3200); }
 
@@ -40,9 +39,9 @@
     const mine = opts.program === 'mine' ? loadSaved() : (opts.program === 'stock' ? null : loadSaved());
     plc = newPLC(mine || P.clone(STOCK));
     game = new DOG.Game(w, plc, opts.game || { mode: 'free' });
-    ui.chg = changedSet();
+    lad.reset();
     Line.press(w, plc, 'HMI_Start', 6);
-    if (TEST) { const old = window.__dog || {}; window.__dog = { get w() { return w; }, get plc() { return plc; }, get game() { return game; }, Line, DOG, step: n => { for (let i = 0; i < n; i++) { Line.step(w, plc, 0.05); game.step(0.05); } }, boot }; ['showTab', 'importText', 'xref', 'find', 'card', 'techGo', 'refresh'].forEach(k => { if (old[k]) window.__dog[k] = old[k]; }); }
+    if (TEST) { const old = window.__dog || {}; window.__dog = { get w() { return w; }, get plc() { return plc; }, get game() { return game; }, Line, DOG, step: n => { for (let i = 0; i < n; i++) { Line.step(w, plc, 0.05); game.step(0.05); } }, boot }; ['lad', 'showTab', 'importText', 'xref', 'find', 'card', 'techGo', 'refresh'].forEach(k => { if (old[k]) window.__dog[k] = old[k]; }); }
   }
 
   // ---------- main loop ----------
@@ -87,7 +86,9 @@
 
   // ---------- tabs ----------
   function showTab(t) {
+    if (tab === 'plc' && t !== 'plc') lad.max(false);
     tab = t;
+    const pw = t === 'plc'; if ($('app').classList.contains('plcw') !== pw) { $('app').classList.toggle('plcw', pw); setTimeout(() => DOG.Scene && DOG.Scene.ok && DOG.Scene.resize(), 50); }
     document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
     document.querySelectorAll('.pane').forEach(p => { p.hidden = p.id !== 'p-' + t; });
     tabsInView();
@@ -243,42 +244,29 @@
   };
 
   // ---------- PLC ----------
-  function changedSet() {
-    const s = new Set();
-    P.compare(STOCK, plc.prog).forEach(d => { if (d.n >= 0 && d.kind !== 'deleted') s.add(d.prog + '/' + d.routine + '/' + d.n); if (d.kind === 'deleted' || d.n < 0) s.add(d.prog + '/*'); });
-    return s;
-  }
-  build.plc = () => {
-    $('p-plc').innerHTML = `
-      <div id="plcRack"></div>
-      <div class="plcbar"><input type="search" id="pq" placeholder="Search a tag, address, part or text (Load sensor 1, ST4_Step, clamp)" aria-label="Search the PLC"><button class="btn" id="pFind">Find</button><button class="btn" id="pXref">Cross ref</button></div>
-      <div class="plcbar" style="margin-top:6px"><button class="btn" id="pCmp">Compare to stock</button><button class="btn am" id="pRestore">Restore stock</button><button class="btn" id="pUndo">Undo</button><button class="btn tryt" id="pTry" aria-controls="tryit">Try it guide</button><button class="btn" id="pExp">Export .txt</button><button class="btn" id="pCopy">Copy program</button><button class="btn" id="pImp">Import .txt</button></div>
-      <div id="pStat" class="small" style="margin-top:6px"></div>
-      <div class="ref" id="pRef" hidden></div>
-      <div class="ptree" id="pTree"></div>
-      <p class="pdesc" id="pDesc"></p>
-      <div class="lad" id="lad"></div>
-      <p class="help">Click a rung to edit it as text, like <code>XIC(A)XIO(B)[OTE(C),OTL(D)];</code>. Verify checks it and Accept drops it into the running program on the next scan. A rung that fails verify won\'t run. Click any tag name to cross reference it. Instructions you can use: XIC XIO OTE OTL OTU ONS OSR OSF TON TOF RTO CTU CTD RES MOV CLR ADD SUB MUL DIV EQU NEQ LES LEQ GRT GEQ LIM JSR AFI NOP. Timers count in ms, so <code>TON(T,3000,0)</code> is a 3 second preset.</p>
-      <section class="tryit" id="tryit" aria-label="Try it guide"></section>`;
-    $('pq').onkeydown = e => { if (e.key === 'Enter') find($('pq').value); };
-    $('pFind').onclick = () => find($('pq').value);
-    $('pXref').onclick = () => xref($('pq').value.trim());
-    $('pCmp').onclick = compare;
-    $('pRestore').onclick = () => { snapshot(); plc = newPLC(P.clone(STOCK), plc); game.plc = plc; save(); afterProgramChange('Stock program restored.'); };
-    $('pUndo').onclick = () => { const t = undo.pop(); if (!t) return toast('Nothing to undo.'); plc = newPLC(P.parseProgram(t), plc); game.plc = plc; save(); afterProgramChange('Undone.'); };
-    $('pExp').onclick = () => {
+  // the editor itself lives in ladder.js. This side owns the controller and swaps in whatever program the editor hands over
+  const lad = DOG.Ladder({ stock: STOCK, plc: () => plc, nm, toast, showTab: t => showTab(t), toPLC: () => { if (tab !== 'plc') showTab('plc'); },
+    install(prog) { const scans = plc.scans; plc = newPLC(prog, plc); plc.scans = scans; game.plc = plc; save(); },
+    importFile: () => $('importFile').click(),
+    exportFile() {
       const b = new Blob([P.serialize(plc.prog)], { type: 'text/plain' }), a = document.createElement('a');
       a.href = URL.createObjectURL(b); a.download = 'DOG_program.txt'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      toast('Exporting DOG_program.txt. If no file shows up (some shared links block downloads), use Copy program and paste it into a .txt file.');
-    };
-    $('pCopy').onclick = () => {
-      const t = P.serialize(plc.prog);
-      const fail = () => toast('Copy was blocked here. Export .txt instead.');
-      try { navigator.clipboard.writeText(t).then(() => toast('Program copied. Paste it into a .txt file to keep it, and use Import .txt to load it back.'), fail); } catch (e) { fail(); }
-    };
-    $('pImp').onclick = () => $('importFile').click();
-    $('pTry').onclick = () => tryShow(true);
-    drawTree(); drawLadder(); tryDraw();
+      toast('Exporting DOG_program.txt. If no file shows up (some shared links block downloads), use Copy whole program and paste it into a .txt file.');
+    },
+    copyProgram() {
+      const fail = () => toast('Copy was blocked here. Use Save as .txt file instead.');
+      try { navigator.clipboard.writeText(P.serialize(plc.prog)).then(() => toast('Program copied. Paste it into a .txt file to keep it, and use Open .txt file to load it back.'), fail); } catch (e) { fail(); }
+    },
+    ioCard(i) { showTab('io'); const m = document.querySelectorAll('#ioM .mod')[i]; document.querySelectorAll('#ioM .mod.sel').forEach(x => x.classList.remove('sel')); if (m) { m.classList.add('sel'); m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } },
+    show3D(dev) { if (DOG.Scene && DOG.Scene.ok) { DOG.Scene.focusDev(dev); const v = $('stage').getBoundingClientRect(); if (v.top < 0 || v.top > innerHeight * 0.6) $('stage').scrollIntoView({ block: 'start' }); } },
+    rack: () => rackLive(), mark: () => tryMark(), tryShow: v => tryShow(v) });
+  const jump = (pi, routine, n, marks) => { showTab('plc'); lad.jump(pi, routine, n, marks); };
+  const xref = q => lad.xref(q);
+  const find = q => { if (tab !== 'plc') showTab('plc'); lad.find(q); };
+  build.plc = () => {
+    if ($('ld')) return; // stays put between visits, so half-done edits and open windows are still there
+    $('p-plc').innerHTML = '<div id="plcHost"></div><section class="tryit" id="tryit" aria-label="Try it guide"></section>';
+    lad.build($('plcHost')); tryDraw();
   };
   // ---------- round 10: the PLC Try it guide ----------
   // A small glass box at the bottom of the PLC tab that walks a player through one safe rung: the spare blue lamp on
@@ -289,29 +277,35 @@
   const mainIdx = () => Math.max(0, plc.prog.programs.findIndex(p => p.name === 'MainProgram'));
   const myRung = () => { const r = plc.prog.programs[mainIdx()].routines[0]; return r ? r.rungs.findIndex(g => /OTE\(\s*ZA_Stack_Blue\s*\)/.test(g.text || '')) : -1; };
   const flat = t => String(t || '').replace(/\s+/g, '');
+  const mine = () => lad.st.edits.filter(e => e.pi === mainIdx() && e.ri === 0);
+  const newest = () => { const L = mine().filter(e => e.kind === 'new'); return L[L.length - 1]; };
+  const inMain = () => { const d = lad.st.doc; return d.k === 'r' && d.pi === mainIdx(); };
+  const ie = op => document.querySelector(`#ldEls [data-op="${op}"]`);
   const TRY = [
     { t: 'Try it: your first rung', p: ['Add one rung that turns on the blue lamp on top of the zone A stack light while the line runs in auto.',
-      'That lamp is a spare. Nothing else uses it, so this can\'t hurt the line or your score.'],
-      go: ['Open MainProgram', () => { ui.prog = mainIdx(); ui.routine = 0; ui.sel = null; ui.edit = null; drawTree(); drawLadder(); }],
+      'That lamp is a spare. Nothing else uses it, so this can\'t hurt the line or your score.', 'Open MainProgram, then MainRoutine, in the Controller Organizer.'],
+      go: ['Open MainRoutine', () => lad.openRoutine(mainIdx(), 0)],
       spot: () => [$('pTree') && $('pTree').querySelector(`[data-p="${mainIdx()}"]`)],
-      done: () => ui.prog === mainIdx(), ok: 'MainProgram is open. Press Next.' },
-    { t: 'Add a rung', p: ['Scroll to the bottom of MainProgram and click Add rung at the end.', 'A new rung shows up with the editor open under it.'],
-      go: ['Scroll to it', () => { const b = $('pAddEnd'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }],
-      spot: () => [ui.edit ? $('ed') : $('pAddEnd')],
-      done: () => ui.prog === mainIdx() && !!ui.edit, ok: 'The editor is open. Press Next.' },
-    { t: 'Type it in', p: ['In the Rung text box, replace NOP(); with this:'], code: TRY_RUNG,
-      p2: ['In the comment box, write something like Blue light on in auto.'],
-      spot: () => [$('edT') || $('pAddEnd')],
-      done: () => !!$('edT') && flat($('edT').value).includes('OTE(ZA_Stack_Blue)'), ok: 'Looks right. Press Next.' },
-    { t: 'Verify and accept', p: ['Click Verify. The box under the buttons should say Verified.', 'Then click Accept. Your rung runs from the next scan, and the line above the program list says 1 change from stock.'],
-      spot: () => $('edV') ? [$('edV'), $('edA')] : [$('pStat')],
-      done: () => myRung() >= 0, ok: 'Your rung is in and running. Press Next.' },
-    { t: 'See it work', p: ['The blue lamp on the zone A stack light is lit while the line is in auto, and your rung shows green on the ladder.',
+      done: () => inMain(), ok: 'MainRoutine is open. Press Next.' },
+    { t: 'Add a rung', p: ['Click the (End) rung at the bottom, then press the Rung button on the instruction toolbar.', 'A new rung shows up with an i next to it. That means it\'s a pending edit, so the controller doesn\'t have it yet.'],
+      go: ['Scroll to it', () => { lad.openRoutine(mainIdx(), 0); const b = $('pAddEnd'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }],
+      spot: () => [$('pAddEnd'), ie('RUNG')],
+      done: () => inMain() && !!newest(), ok: 'There\'s your rung. Press Next.' },
+    { t: 'Drop in the instructions', p: ['Press ⊣ ⊢ (Examine If Closed) on the toolbar, then ( ) (Output Energize). You can also drag them onto the rung and let go on a green dot.', 'Hover over a button to see what it is. On a phone, hold your finger on it.'],
+      spot: () => [ie('XIC'), ie('OTE')],
+      done: () => { const e = newest(); return !!e && /XIC\(.*OTE\(/.test(e.text) || myRung() >= 0; }, ok: 'Both are on the rung. Press Next.' },
+    { t: 'Give them tags', p: ['Click the ? over the contact and pick Line_Auto. Then click the ? over the coil and pick ZA_Stack_Blue.', 'Start typing and the list narrows down.'],
+      spot: () => [...document.querySelectorAll('#lad .rung.mine .op.q')],
+      done: () => mine().some(e => flat(e.text) === TRY_RUNG) || myRung() >= 0, ok: 'Tags are in. Press Next.' },
+    { t: 'Accept, test, assemble', p: ['Press Accept, then Test. Your rung starts running, and Untest would take it back out.', 'Happy with it? Press Assemble and it\'s part of the program. Finalize All Edits does all three at once.'],
+      spot: () => lad.st.testing ? [$('leM')] : mine().some(e => e.acc) ? [$('leT')] : [$('leA'), $('leF')],
+      done: () => myRung() >= 0 && !lad.st.testing, ok: 'Your rung is in and running. Press Next.' },
+    { t: 'See it work', p: ['The blue lamp on the zone A stack light is lit while the line is in auto, and your contact and coil are green.',
       'Press STOP and the lamp goes out. Press START and it comes back. Point 7 on slot 3 of I/O box A lights up with it on the I/O tab.'],
-      go: ['Show the stack light', () => { if (DOG.Scene.ok && !DOG.Scene.focusDev('LT-A1B')) DOG.Scene.view('za'); const v = document.querySelector('.view'); if (v) v.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }],
-      spot: () => { const n = myRung(); return [n >= 0 && ui.prog === mainIdx() ? $('lad').querySelector(`.rung[data-n="${n}"]`) : null]; },
+      go: ['Show the stack light', () => { lad.max(false); if (DOG.Scene.ok && !DOG.Scene.focusDev('LT-A1B')) DOG.Scene.view('za'); const v = document.querySelector('.view'); if (v) v.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }],
+      spot: () => { const n = myRung(); return [n >= 0 && inMain() && $('lad') ? $('lad').querySelector(`.rung[data-n="${n}"]`) : null]; },
       done: () => !!(w.out && w.out.ZA_Stack_Blue), ok: 'The blue lamp is on.', wait: 'The lamp is off right now. Is the line in auto? Press START.' },
-    { t: 'Put it back', p: ['To take your rung out, click it and press Delete rung twice. Undo works too.', 'Restore stock puts the whole original program back any time.'],
+    { t: 'Put it back', p: ['To take your rung out, click its number, press Delete, then Finalize All Edits. Undo works too.', 'Restore stock puts the whole original program back any time.'],
       spot: () => [$('pUndo'), $('pRestore')],
       done: () => myRung() < 0, ok: 'Back to stock.' }
   ];
@@ -327,20 +321,16 @@
     if (tryHidden) { tryMark(); return; }
     const S = TRY[tryI], last = tryI === TRY.length - 1, par = a => (a || []).map(x => `<p>${esc(x)}</p>`).join('');
     box.innerHTML = `<div class="tuth"><b>Try it guide</b><span class="cnt">Step ${tryI + 1} of ${TRY.length}</span><button type="button" class="hideg" id="tryHide">Hide guide</button></div>
-      <div class="tryb"><h3>${esc(S.t)}</h3>${par(S.p)}${S.code ? `<div class="trycode"><code id="tryCode">${esc(S.code)}</code><button type="button" class="tbtn" id="tryCopy">Copy</button></div>` : ''}${par(S.p2)}
+      <div class="tryb"><h3>${esc(S.t)}</h3>${par(S.p)}
       ${S.go ? `<button type="button" class="tbtn go" id="tryGo">${esc(S.go[0])}</button>` : ''}<div class="tryok" id="tryOk" role="status"></div></div>
       <div class="tryf"><button type="button" class="tbtn" id="tryBack"${tryI ? '' : ' disabled'}>Back</button>
         <div class="tutdots" role="group" aria-label="Steps">${TRY.map((x, k) => `<button type="button" data-k="${k}" aria-label="Step ${k + 1}: ${esc(x.t)}"${k === tryI ? ' aria-current="step"' : ''}><i></i></button>`).join('')}</div>
         <button type="button" class="tbtn nx" id="tryNext">${last ? 'Start over' : 'Next'}</button></div>`;
-    $('tryHide').onclick = () => { tryShow(false); toast('Guide hidden. The Try it guide button by Undo brings it back.'); };
+    $('tryHide').onclick = () => { tryShow(false); toast('Guide hidden. The Try it guide button at the top of the PLC window brings it back.'); };
     $('tryBack').onclick = () => tryGo(tryI - 1);
     $('tryNext').onclick = () => tryGo(last ? 0 : tryI + 1);
     box.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => tryGo(+b.dataset.k); });
     if (S.go) $('tryGo').onclick = () => { S.go[1](); tryMark(); };
-    if ($('tryCopy')) $('tryCopy').onclick = () => {
-      const ok = () => toast('Rung copied. Paste it into the Rung text box.'), no = () => { const r = document.createRange(); r.selectNodeContents($('tryCode')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); toast('Copy was blocked here. The rung is selected, so copy it by hand.'); };
-      try { navigator.clipboard.writeText(TRY_RUNG).then(ok, no); } catch (e) { no(); }
-    };
     tryMark(); tryCheck();
   }
   function tryGo(k) { tryI = Math.max(0, Math.min(TRY.length - 1, k)); tryDraw(); const h = $('tryit') && $('tryit').querySelector('h3'); if (h) h.scrollIntoView({ block: 'nearest' }); }
@@ -357,86 +347,18 @@
     if (k === tryOkKey && el.textContent) return; tryOkKey = k;
     el.className = 'tryok' + (d ? '' : ' wait');
     el.textContent = d ? '✓ ' + S.ok : (S.wait || '');
-    if (tryI === 1 || tryI === 2 || tryI === 3) tryMark();
+    if (tryI > 0 && tryI < 5) tryMark();
   }
 
   function importText(text) {
     let prog;
     try { prog = P.parseProgram(text); } catch (e) { toast('Import refused: ' + e.message + '. Kept the program you had.'); return false; }
-    snapshot(); plc = newPLC(prog, plc); game.plc = plc; save();
-    const bad = plc.compileErrors.length;
-    afterProgramChange(bad ? `Imported. ${bad} rung${bad > 1 ? 's' : ''} failed verify and will not run.` : 'Imported and running.');
+    lad.importProg(prog, 'Imported and running.');
+    const bad = plc.compileErrors.length; if (bad) toast(`Imported. ${bad} rung${bad > 1 ? 's' : ''} failed verify and will not run.`);
     return true;
   }
   $('importFile').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(importText); e.target.value = ''; };
-  function afterProgramChange(msg) {
-    ui.edit = null; ui.sel = null; ui.chg = changedSet();
-    if (ui.prog >= plc.prog.programs.length) ui.prog = 0;
-    if (tab === 'plc') { drawTree(); drawLadder(); }
-    if (msg) toast(msg);
-  }
-  function drawTree() {
-    const pr = plc.prog.programs;
-    $('pTree').innerHTML = pr.map((p, i) => `<button data-p="${i}" class="${i === ui.prog ? 'on' : ''}${[...ui.chg].some(k => k.startsWith(p.name + '/')) ? ' chg' : ''}">${esc(p.name)}</button>`).join('') +
-      (pr[ui.prog] && pr[ui.prog].routines.length > 1 ? ' | ' + pr[ui.prog].routines.map((r, i) => `<button data-r="${i}" class="${i === ui.routine ? 'on' : ''}">${esc(r.name)}</button>`).join('') : '');
-    $('pTree').querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { ui.prog = +b.dataset.p; ui.routine = 0; ui.sel = null; ui.edit = null; drawTree(); drawLadder(); }; });
-    $('pTree').querySelectorAll('[data-r]').forEach(b => { b.onclick = () => { ui.routine = +b.dataset.r; ui.sel = null; ui.edit = null; drawTree(); drawLadder(); }; });
-    const p = pr[ui.prog];
-    $('pDesc').textContent = p ? p.desc : '';
-    const n = P.compare(STOCK, plc.prog).length;
-    $('pStat').innerHTML = n ? `<span class="amb">Running your program, ${n} change${n > 1 ? 's' : ''} from stock.</span> <span class="muted">Saved in this browser.</span>` : '<span class="hi">Running the stock program.</span>';
-  }
-  const SYM = { XIC: '-] [-', XIO: '-]/[-', OTE: '-( )-', OTL: '-(L)-', OTU: '-(U)-', ONS: '-[ONS]-', AFI: '-[AFI]-', NOP: '-[NOP]-' };
-  let LIVE = [];
-  function elHTML(n) {
-    if (n.type === 'seq') return n.items.map(elHTML).join('<span class="wire"></span>');
-    if (n.type === 'br') return `<span class="br">${n.branches.map(b => `<span class="leg">${elHTML(b)}<span class="wire"></span></span>`).join('')}</span>`;
-    const id = LIVE.length; LIVE.push(n);
-    const mk = ui.marks && n.args.some(a => ui.marks.test(a)) ? ' mark' : '';
-    if (SYM[n.op]) return `<span class="el${mk}" data-i="${id}"><span class="tg" data-tag="${esc(n.args[0] || '')}">${esc(n.args[0] || '')}</span><span class="sy">${SYM[n.op]}</span></span>`;
-    return `<span class="el${mk}" data-i="${id}"><span class="bx"><b>${n.op}</b> ${n.args.map(a => `<span class="tg" data-tag="${esc(a)}">${esc(a)}</span>`).join(' ')}<br><i class="lv"></i></span></span>`;
-  }
-  function drawLadder() {
-    const p = plc.prog.programs[ui.prog]; if (!p) return;
-    const r = p.routines[ui.routine]; LIVE = [];
-    let h = '';
-    r.rungs.forEach((g, n) => {
-      const key = p.name + '/' + r.name + '/' + n;
-      h += `<div class="rung${ui.sel === n ? ' sel' : ''}${ui.chg.has(key) ? ' chg' : ''}${ui.flash === n ? ' flash' : ''}" data-n="${n}"><div class="rn" data-rn="${n}">${n}</div><div>${g.comment ? `<div class="rc">${esc(g.comment)}</div>` : ''}<div class="rl">${elHTML(g.ast)}<span class="wire"></span></div>${g.err ? `<div class="rerr">Will not run: ${esc(g.err)}</div>` : ''}</div></div>`;
-      if (ui.edit && ui.edit.n === n) h += editorHTML(g);
-    });
-    if (!r.rungs.length) h = '<p class="muted" style="padding:8px">Empty routine.</p>';
-    h += `<div style="padding:8px"><button class="btn" id="pAddEnd">Add rung at the end</button></div>`;
-    $('lad').innerHTML = h;
-    ui.flash = null;
-    $('lad').querySelectorAll('.rung').forEach(el => {
-      el.onclick = e => {
-        const tg = e.target.closest('.tg');
-        if (tg && tg.dataset.tag && !/^-?\d+$/.test(tg.dataset.tag) && tg.dataset.tag !== '?') { xref(tg.dataset.tag.split('.')[0]); return; }
-        const n = +el.dataset.n; ui.sel = n; ui.edit = { n, mode: 'edit' }; ui.delArm = false; drawLadder();
-      };
-    });
-    $('pAddEnd').onclick = () => insertRung(r.rungs.length);
-    if (ui.edit) wireEditor();
-    paintLadder(); tryMark();
-  }
-  function paintLadder() {
-    const lad = $('lad'); if (!lad) return;
-    lad.querySelectorAll('.el').forEach(el => {
-      const n = LIVE[+el.dataset.i]; if (!n) return;
-      el.classList.toggle('hi', !!n.hi);
-      const lv = el.querySelector('.lv');
-      if (lv && n.r) {
-        let s = '';
-        if (n.r[0] && n.r[0].obj) { const o = n.r[0].obj(); s = 'pre ' + o.PRE + ' acc ' + Math.round(o.ACC) + (o.DN ? ' DN' : ''); }
-        else s = n.r.filter(x => x && x.get && x.kind !== 'lit').map(x => x.get()).join(' | ');
-        lv.textContent = s;
-      }
-    });
-    const r = plc.prog.programs[ui.prog] && plc.prog.programs[ui.prog].routines[ui.routine];
-    if (r) lad.querySelectorAll('.rn').forEach(el => { const g = r.rungs[+el.dataset.rn]; el.classList.toggle('on', !!(g && g.out)); });
-  }
-  live.plc = () => { if ($('lad')) paintLadder(); rackLive(); tryCheck(); };
+  live.plc = () => { lad.live(); rackLive(); tryCheck(); };
   // small drawing of the main panel: 24V supply, controller, and the two remote drops it talks to
   function rackSVG() {
     const led = (id, x, y, lbl) => `<circle data-led="${id}" class="rl-led" cx="${x}" cy="${y}" r="3.2"/><text x="${x + 6}" y="${y + 3}" class="rl-t">${lbl}</text>`;
@@ -457,100 +379,6 @@
     const on = { run: true, ok: !plc.prog.programs.some(p => p.routines.some(q => q.rungs.some(g => g.err))), io: true, force: Object.keys(plc.forces).length > 0 };
     r.querySelectorAll('[data-led]').forEach(e => e.setAttribute('class', 'rl-led' + (on[e.dataset.led] ? ' on ' + e.dataset.led : '')));
   }
-  function editorHTML(g) {
-    return `<div class="ed" id="ed"><label class="small muted" for="edT">Rung text</label><textarea id="edT" spellcheck="false">${esc(ui.edit.text != null ? ui.edit.text : g.text)}</textarea>
-      <input type="text" id="edC" placeholder="Rung comment" value="${esc(ui.edit.comment != null ? ui.edit.comment : g.comment)}" aria-label="Rung comment">
-      <div class="row"><button class="btn" id="edV">Verify</button><button class="btn go" id="edA">Accept</button><button class="btn" id="edX">Cancel</button><span style="flex:1"></span><button class="btn" id="edUp">Insert above</button><button class="btn" id="edDn">Insert below</button><button class="btn st" id="edDel">${ui.delArm ? 'Click again to delete' : 'Delete rung'}</button></div>
-      <div id="edM" class="vmsg"></div></div>`;
-  }
-  function wireEditor() {
-    const n = ui.edit.n, pi = ui.prog, rr = ui.routine;
-    const txt = () => $('edT').value, com = () => $('edC').value;
-    $('edT').onclick = $('edC').onclick = e => e.stopPropagation();
-    $('ed').onclick = e => e.stopPropagation();
-    $('edV').onclick = () => verify(true);
-    $('edA').onclick = () => {
-      const v = verify(false); if (!v.ok) return;
-      snapshot();
-      plc.replaceRung(pi, rr, n, txt(), com());
-      save(); ui.edit = null; ui.chg = changedSet(); drawTree(); drawLadder(); toast(`Rung ${n} accepted. It runs from the next scan.`);
-    };
-    $('edX').onclick = () => { ui.edit = null; ui.sel = null; drawLadder(); };
-    $('edUp').onclick = () => insertRung(n);
-    $('edDn').onclick = () => insertRung(n + 1);
-    $('edDel').onclick = () => {
-      if (!ui.delArm) { ui.delArm = true; ui.edit.text = txt(); ui.edit.comment = com(); drawLadder(); return; }
-      snapshot(); plc.deleteRung(pi, rr, n); save(); ui.edit = null; ui.sel = null; ui.delArm = false; ui.chg = changedSet(); drawTree(); drawLadder(); toast(`Rung ${n} deleted.`);
-    };
-    function verify(show) {
-      const v = plc.verifyRung(txt(), pi), m = $('edM');
-      if (v.ok) { m.className = 'vmsg ok'; m.textContent = 'Verified. ' + v.text; }
-      else {
-        m.className = 'vmsg bad';
-        m.innerHTML = v.errors.map(esc).join('<br>') + (v.unknown.length ? '<div class="row" style="margin-top:4px">' + v.unknown.map(u => `<button class="btn small" data-mk="${esc(u.name)}:${u.want}">Create ${esc(u.name)} as ${u.want}</button>`).join('') + '</div>' : '');
-        m.querySelectorAll('[data-mk]').forEach(b => { b.onclick = () => { const [nm, ty] = b.dataset.mk.split(':'); snapshot(); plc.createTag(nm, ty, 'Added in the editor'); save(); verify(true); }; });
-      }
-      if (!show && !v.ok) toast('That rung didn\'t verify. Fix it first.');
-      return v;
-    }
-    $('edT').focus();
-  }
-  function insertRung(at) {
-    snapshot();
-    plc.insertRung(ui.prog, ui.routine, at, 'NOP();', 'New rung');
-    save(); ui.sel = at; ui.edit = { n: at, mode: 'edit' }; ui.chg = changedSet(); drawTree(); drawLadder();
-  }
-  function jump(pi, routine, n, marks) {
-    showTab('plc');
-    ui.prog = pi; const p = plc.prog.programs[pi];
-    ui.routine = Math.max(0, p.routines.findIndex(r => r.name === routine));
-    ui.sel = n; ui.flash = n; ui.edit = null; ui.marks = marks || null;
-    drawTree(); drawLadder();
-    const el = $('lad').querySelector(`.rung[data-n="${n}"]`);
-    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }
-  function refList(items, title) {
-    const r = $('pRef'); r.hidden = false;
-    r.innerHTML = `<div class="muted" style="cursor:default">${esc(title)} <button class="btn small" id="pRefX" style="float:right;min-height:22px">Close</button></div>` + (items.length ? items.map((it, i) => `<div data-k="${i}">${it.html}</div>`).join('') : '<div class="muted">Nothing found.</div>');
-    r.querySelectorAll('[data-k]').forEach(d => { d.onclick = () => items[+d.dataset.k].go(); });
-    $('pRefX').onclick = () => { r.hidden = true; ui.marks = null; drawLadder(); };
-  }
-  function resolveTerm(q) {
-    q = q.trim(); if (!q) return null;
-    if (IO.byDev[q.toUpperCase()]) return IO.byDev[q.toUpperCase()].tag;
-    if (IO.byAddr[q]) return IO.byAddr[q].tag;
-    if (plc.prog.tags[q.split('.')[0]]) return q.split('.')[0];
-    // round 9: the plain names on screen work too, so "Conveyor eye" finds PE-351
-    const N = DOG.NAMES || {}, dv = Object.keys(N).find(k => String(N[k]).toLowerCase() === q.toLowerCase());
-    if (dv && IO.byDev[dv]) return IO.byDev[dv].tag;
-    return null;
-  }
-  function find(q) {
-    q = q.trim(); if (!q) return;
-    const tag = resolveTerm(q), lq = q.toLowerCase(), out = [];
-    const re = tag ? new RegExp('^' + tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\.|$)') : null;
-    plc.prog.programs.forEach((p, pi) => p.routines.forEach(r => r.rungs.forEach((g, n) => {
-      const hitTag = tag && g.ast && (() => { let h = false; P.eachIns(g.ast, i => { if (i.args.some(a => re.test(a))) h = true; }); return h; })();
-      if (hitTag || g.text.toLowerCase().includes(lq) || (g.comment || '').toLowerCase().includes(lq))
-        out.push({ html: `<b class="hi">${esc(p.name)}</b> / ${esc(r.name)} rung ${n}: <span class="wh">${esc(g.text.slice(0, 90))}</span>`, go: () => jump(pi, r.name, n, re) });
-    })));
-    Object.keys(plc.prog.tags).forEach(k => { const t = plc.prog.tags[k]; if (!tag && (k.toLowerCase().includes(lq) || (t.desc || '').toLowerCase().includes(lq))) out.push({ html: `tag <b class="hi">${esc(k)}</b> ${esc(t.type)}${t.alias ? ' = ' + esc(t.alias) : ''} <span class="muted">${esc(t.desc)}</span>`, go: () => xref(k) }); });
-    refList(out.slice(0, 120), `${out.length} hit${out.length === 1 ? '' : 's'} for "${q}"${tag && tag !== q ? ' (' + tag + ')' : ''}`);
-  }
-  function xref(q) {
-    const tag = resolveTerm(q); if (!tag) return toast('No tag called ' + q);
-    const t = plc.prog.tags[tag], re = new RegExp('^' + tag + '(\\.|$)');
-    const list = plc.xref(tag).map(x => ({ html: `${x.write ? '<span class="amb">writes</span>' : '<span class="muted">reads</span>'} ${esc(x.op)}(${esc(x.arg)}) in <b class="hi">${esc(x.prog)}</b> / ${esc(x.routine)} rung ${x.n}`, go: () => jump(x.pi, x.routine, x.n, re) }));
-    const io = IO.byTag[tag];
-    const v = plc.get(tag);
-    refList(list, `${tag} ${t.type}${t.alias ? ' = ' + t.alias : ''}${io ? ' (' + io.dev + ', wire ' + io.wire + ', ' + io.tb + ')' : ''}: ${t.desc || ''} Now: ${typeof v === 'object' ? JSON.stringify(v) : v}`);
-    if (tab !== 'plc') showTab('plc');
-  }
-  function compare() {
-    const d = P.compare(STOCK, plc.prog);
-    refList(d.map(x => ({ html: `<span class="amb">${esc(x.kind)}</span> ${x.tag ? esc(x.tag) : `${esc(x.prog)} / ${esc(x.routine)}${x.n >= 0 ? ' rung ' + x.n : ''}`}${x.was ? `<br><span class="muted">was ${esc(x.was)}</span>` : ''}${x.now ? `<br><span class="wh">now ${esc(x.now)}</span>` : ''}`, go: () => { if (x.n >= 0) { const pi = plc.prog.programs.findIndex(p => p.name === x.prog); if (pi >= 0) jump(pi, x.routine, x.n); } } })), d.length ? `${d.length} difference${d.length > 1 ? 's' : ''} from the stock program` : 'Same as the stock program.');
-  }
-
   // ---------- I/O ----------
   build.io = () => {
     $('p-io').innerHTML = '<div id="ioArt"></div><p class="help">These are the two remote I/O drops. A lit amber LED is an input the card sees on, and a lit green one is an output the PLC is turning on. The sensor\'s own LED isn\'t shown here, so send Nic out to look at it. Tap a card to jump to its points, and tap a point to see its wiring.</p><div id="ioD"></div><div class="mods" id="ioM"></div>';
@@ -895,5 +723,5 @@
   if (!(DOG.Tut && DOG.Tut.auto())) guide();
   if (loadSaved()) setTimeout(() => toast('Running your saved program. To go back, open the PLC tab and press Restore stock.'), 800);
   requestAnimationFrame(frame);
-  if (TEST) Object.assign(window.__dog, { showTab, importText, xref, find, card, techGo, refresh });
+  if (TEST) Object.assign(window.__dog, { lad, showTab, importText, xref, find, card, techGo, refresh });
 })();

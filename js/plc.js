@@ -36,6 +36,15 @@
     SUB: { a: ['n', 'n', 'd'], k: 'out', h: 'A - B into dest' },
     MUL: { a: ['n', 'n', 'd'], k: 'out', h: 'A x B into dest' },
     DIV: { a: ['n', 'n', 'd'], k: 'out', h: 'A / B into dest' },
+    MOD: { a: ['n', 'n', 'd'], k: 'out', h: 'Remainder of A / B into dest' },
+    SQR: { a: ['n', 'd'], k: 'out', h: 'Square root of source into dest' },
+    NEG: { a: ['n', 'd'], k: 'out', h: 'Flips the sign of source into dest' },
+    ABS: { a: ['n', 'd'], k: 'out', h: 'Drops the minus sign, source into dest' },
+    AND: { a: ['n', 'n', 'd'], k: 'out', h: 'Bit by bit AND of A and B into dest' },
+    OR: { a: ['n', 'n', 'd'], k: 'out', h: 'Bit by bit OR of A and B into dest' },
+    XOR: { a: ['n', 'n', 'd'], k: 'out', h: 'Bit by bit exclusive OR of A and B into dest' },
+    NOT: { a: ['n', 'd'], k: 'out', h: 'Flips every bit of source into dest' },
+    BTD: { a: ['n', 'n', 'd', 'n', 'n'], k: 'out', h: 'Bit field distribute: copies a group of bits from source into dest' },
     EQU: { a: ['n', 'n'], k: 'in', h: 'Equal' },
     NEQ: { a: ['n', 'n'], k: 'in', h: 'Not equal' },
     LES: { a: ['n', 'n'], k: 'in', h: 'A less than B' },
@@ -47,6 +56,8 @@
     AFI: { a: [], k: 'in', h: 'Always false' },
     NOP: { a: [], k: 'out', h: 'No operation' }
   };
+  // newer releases of the real software shortened these names. Both spellings work in rung text
+  const NEWER = { EQ: 'EQU', NE: 'NEQ', LT: 'LES', LE: 'LEQ', GT: 'GRT', GE: 'GEQ', LIMIT: 'LIM', MOVE: 'MOV', SQRT: 'SQR' };
   const IOADDR = /^[A-Za-z_]\w*:\d+:[IO]\.Pt\d\d\.Data$/;
   const NAME = /^[A-Za-z_]\w*$/;
 
@@ -74,7 +85,7 @@
         }
         const m = /^[A-Za-z]+/.exec(s.slice(i));
         if (!m) err('Unexpected "' + s[i] + '"');
-        const op = m[0].toUpperCase(); i += m[0].length; ws();
+        let op = m[0].toUpperCase(); op = NEWER[op] || op; i += m[0].length; ws();
         if (s[i] !== '(') err(op + ' needs ( ) after it');
         const close = s.indexOf(')', i);
         if (close < 0) err(op + ' is missing its closing )');
@@ -101,6 +112,74 @@
     if (n.type === 'ins') f(n);
     else if (n.type === 'seq') n.items.forEach(x => eachIns(x, f));
     else n.branches.forEach(x => eachIns(x, f));
+  }
+
+  // ---------- picking a rung apart (the ladder editor builds rungs with these) ----------
+  // A path walks down from the rung: item number, then branch leg, then item in that leg, and so on.
+  // Odd length = an instruction or a whole branch. Even length = a run of instructions (the rung itself, or one leg).
+  function nodeAt(ast, path) {
+    let n = ast;
+    for (let i = 0; i < path.length && n; i++) n = n.type === 'br' ? n.branches[path[i]] : n.items && n.items[path[i]];
+    return n || null;
+  }
+  const newIns = op => ({ type: 'ins', op, args: INS[op].a.map((k, j) => (k === 'p' && j === 2 ? '0' : '?')) });
+  function insertAt(ast, seqPath, idx, node) {
+    const s = nodeAt(ast, seqPath); if (!s || s.type !== 'seq') return null;
+    idx = Math.max(0, Math.min(s.items.length, idx)); s.items.splice(idx, 0, node);
+    return seqPath.concat(idx);
+  }
+  // take out an instruction, a whole branch or one leg. A branch left with one leg melts back into the wire
+  function removeAt(ast, path) {
+    const par = nodeAt(ast, path.slice(0, -1)), i = path[path.length - 1];
+    if (!path.length || !par) return false;
+    if (par.type === 'seq') { par.items.splice(i, 1); return true; }
+    par.branches.splice(i, 1);
+    if (par.branches.length < 2) { const up = nodeAt(ast, path.slice(0, -2)); up.items.splice(path[path.length - 2], 1, ...par.branches[0].items); }
+    return true;
+  }
+  // slide an instruction or branch to another spot on the same rung. Returns its new path
+  function moveTo(ast, from, seqPath, idx) {
+    if (from.every((x, i) => seqPath[i] === x)) return null; // a branch can't go inside itself
+    const node = nodeAt(ast, from), src = nodeAt(ast, from.slice(0, -1)), dst = nodeAt(ast, seqPath);
+    if (!node || !src || !dst || src.type !== 'seq' || dst.type !== 'seq') return null;
+    const at = from[from.length - 1];
+    dst.items.splice(idx, 0, node);
+    src.items.splice(src === dst && idx <= at ? at + 1 : at, 1);
+    return pathOf(ast, node);
+  }
+  function pathOf(root, node, base) {
+    base = base || [];
+    if (root === node) return base;
+    const kids = root.type === 'seq' ? root.items : root.type === 'br' ? root.branches : [];
+    for (let i = 0; i < kids.length; i++) { const p = pathOf(kids[i], node, base.concat(i)); if (p) return p; }
+    return null;
+  }
+
+  // ---------- online edits ----------
+  // base = the program as last assembled. edits = [{pi, ri, n, kind: 'edit'|'new'|'del', acc, text, comment}], n counts rungs in base,
+  // 'new' goes in front of rung n. Accepted edits (acc) only run while testing. Gives every row the editor shows, and which ones run.
+  // to = where that spot lands once the accepted edits are assembled.
+  function editRows(rungs, edits, testing) {
+    const rows = []; let run = 0, to = 0;
+    const row = (g, edit, live, mark) => rows.push({ g, edit, live, mark, run: live ? run++ : null });
+    for (let k = 0; k <= rungs.length; k++) {
+      edits.forEach(e => { if (e.kind === 'new' && e.n === k) { e.to = to; row(e, e, !!(testing && e.acc), e.acc ? 'I' : 'i'); if (e.acc) to++; } });
+      if (k === rungs.length) break;
+      const e = edits.find(x => x.kind !== 'new' && x.n === k);
+      if (!e) { row(rungs[k], null, true, ''); rows[rows.length - 1].base = k; to++; continue; }
+      const on = !!(testing && e.acc); e.to = to;
+      if (e.kind === 'edit') row(e, e, on, e.acc ? 'I' : 'i');
+      row(rungs[k], null, !on, e.kind === 'del' ? 'D' : e.acc ? 'R' : 'r');
+      rows[rows.length - 1].old = e; rows[rows.length - 1].base = k;
+      if (e.kind !== 'del' || !e.acc) to++;
+    }
+    return rows;
+  }
+  // the program the controller should run right now
+  function applyEdits(base, edits, testing) {
+    const p = { tags: base.tags, tagOrder: base.tagOrder, programs: base.programs.map((pr, pi) => ({ name: pr.name, desc: pr.desc,
+      routines: pr.routines.map((r, ri) => ({ name: r.name, rungs: editRows(r.rungs, edits.filter(e => e.pi === pi && e.ri === ri), testing).filter(x => x.live).map(x => ({ text: x.g.text, comment: x.g.comment || '' })) })) })) };
+    return clone(p);
   }
 
   // ---------- program text ----------
@@ -288,13 +367,15 @@
         ins.r = [];
         spec.a.forEach((k, j) => {
           const a = ins.args[j];
+          if (k === 'p' && j === 1 && a === '?' && ins.r[0] && ins.r[0].obj && !ins.r[0].obj().PRE) { errors.push(ins.op + ' needs a preset'); return; }
           if (k === 'p') { ins.r.push(a === '?' ? null : (/^-?\d+$/.test(a) ? Number(a) : (errors.push(ins.op + ' preset must be ? or a whole number'), null))); return; }
           if (k === 'r') {
+            if (a === '?') { errors.push('JSR needs a routine name'); return; }
             const p = this.prog.programs[pi];
             if (!p || !p.routines.find(r => r.name === a)) errors.push('No routine called ' + a + ' in this program');
             ins.r.push(a); return;
           }
-          if (!a) { errors.push(ins.op + ' has an empty operand'); return; }
+          if (!a || a === '?') { errors.push(ins.op + ' still has a ? where a tag goes'); return; }
           const r = this.resolve(a);
           if (!r) {
             if (NAME.test(a)) { if (!unknown.find(u => u.name === a)) unknown.push({ name: a, want: want[k] }); errors.push('Tag ' + a + ' does not exist'); }
@@ -432,6 +513,15 @@
         case 'SUB': if (rc) r[2].set(r[0].get() - r[1].get()); hi = rc; break;
         case 'MUL': if (rc) r[2].set(r[0].get() * r[1].get()); hi = rc; break;
         case 'DIV': if (rc) { const b = r[1].get(); r[2].set(b ? r[0].get() / b : 0); } hi = rc; break;
+        case 'MOD': if (rc) { const b = r[1].get(); r[2].set(b ? r[0].get() % b : 0); } hi = rc; break;
+        case 'SQR': if (rc) r[1].set(Math.sqrt(Math.abs(r[0].get()))); hi = rc; break;
+        case 'NEG': if (rc) r[1].set(-r[0].get()); hi = rc; break;
+        case 'ABS': if (rc) r[1].set(Math.abs(r[0].get())); hi = rc; break;
+        case 'AND': if (rc) r[2].set(r[0].get() & r[1].get()); hi = rc; break;
+        case 'OR': if (rc) r[2].set(r[0].get() | r[1].get()); hi = rc; break;
+        case 'XOR': if (rc) r[2].set(r[0].get() ^ r[1].get()); hi = rc; break;
+        case 'NOT': if (rc) r[1].set(~r[0].get()); hi = rc; break;
+        case 'BTD': if (rc) { const n = Math.max(0, Math.min(32, r[4].get())), m = n >= 32 ? -1 : (1 << n) - 1, d = r[3].get(); r[2].set((r[2].get() & ~(m << d)) | (((r[0].get() >>> r[1].get()) & m) << d)); } hi = rc; break;
         case 'EQU': hi = r[0].get() === r[1].get(); out = rc && hi; break;
         case 'NEQ': hi = r[0].get() !== r[1].get(); out = rc && hi; break;
         case 'LES': hi = r[0].get() < r[1].get(); out = rc && hi; break;
@@ -470,5 +560,5 @@
     }
   }
 
-  DOG.PLC = { TYPES, MEMBERS, INS, IOADDR, migrate, parseRung, rungText, fmt, eachIns, parseProgram, serialize, clone, compare, Controller };
+  DOG.PLC = { TYPES, MEMBERS, INS, NEWER, IOADDR, migrate, parseRung, rungText, fmt, eachIns, nodeAt, newIns, insertAt, removeAt, moveTo, pathOf, editRows, applyEdits, parseProgram, serialize, clone, compare, Controller };
 })(typeof window !== 'undefined' ? window : globalThis);

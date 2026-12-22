@@ -48,9 +48,9 @@
       'When the line stops, the stuck station tells you which input it never got.'],
       go: { label: 'Take me there', to: 'tab:seq' } },
     { id: 'plc', t: 'PLC', p: [
-      'This is the live ladder program. Green shows where power is flowing.',
+      'This is the live ladder program, laid out like the software you\'d use at the plant. A green contact is true and a green coil is on.',
       'Search for a tag or a part, like Load sensor 1 or Conveyor eye. A contact that should be green but isn\'t will point you right at the problem.',
-      'Click a rung to edit it. The Try it guide under the ladder walks you through your first one, and Restore stock puts the original program back.'],
+      'Press an instruction on the toolbar to add it to a rung, or drag it on. The Try it guide walks you through your first one, and Restore stock puts the original program back.'],
       go: { label: 'Take me there', to: 'tab:plc' } },
     { id: 'io', t: 'I/O', p: [
       'The input and output lights on both I/O drops, laid out like the real cards. A lit amber input is on, and a lit green output is on.',
