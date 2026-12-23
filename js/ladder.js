@@ -46,7 +46,7 @@
 
   DOG.Ladder = function (X) {
     const STOCK = X.stock, nm = X.nm, toast = X.toast;
-    let base = null, edits = [], testing = false, undo = [], redo = [], eid = 0, chg = new Set(), nchg = 0;
+    let base = null, edits = [], testing = false, undo = [], redo = [], eid = 0, chg = new Set(), nchg = 0, idle = [];
     let docs = [{ k: 'r', pi: 0, ri: 0 }], doc = docs[0], sel = null, marks = null, flash = null, ed = null, clip = null, itab = 0, log = [], pane = '', hits = null;
     let showDesc = !matchMedia('(max-width:700px)').matches, organizer = null, tagTab = 'mon', tagQ = '', open = new Set(), treeShut = new Set(), LIVE = [], cache = new Map();
     const plc = () => X.plc();
@@ -71,14 +71,17 @@
     function run() {
       X.install(testing ? P.applyEdits(base, edits, true) : base);
       cache.clear(); recount();
+      const now = P.notCalled(plc().prog).map(x => x.name);
+      now.filter(x => !idle.includes(x)).forEach(x => say('w', `Warning: nothing jumps to ${x} now, so it stopped running. Its outputs stay the way they were. Put its JSR back to run it.`));
+      idle = now;
     }
     function recount() {
       chg = new Set(); const d = P.compare(STOCK, plc().prog); nchg = d.length;
-      d.forEach(x => chg.add(x.prog + '/' + (x.n >= 0 && x.kind !== 'deleted' ? x.routine + '/' + x.n : '*')));
+      d.forEach(x => chg.add(x.prog + '/' + x.routine + '/' + (x.n >= 0 && x.kind !== 'deleted' ? x.n : '*')));
     }
     function reset() { // a new controller came in from ui.js (page load or a shift start)
       if (edits.length) toast('A new run started, so your unfinished rung edits were dropped.');
-      base = plc().prog; edits = []; testing = false; undo = []; redo = []; sel = null; ed = null; cache.clear(); recount();
+      base = plc().prog; edits = []; testing = false; undo = []; redo = []; sel = null; ed = null; cache.clear(); recount(); idle = P.notCalled(base).map(x => x.name);
       docs = docs.filter(d => d.k !== 'r' || rout(d.pi, d.ri)); if (!docs.length) docs = [{ k: 'r', pi: 0, ri: 0 }];
       if (!docs.includes(doc)) doc = docs[0];
       if ($('ld')) draw();
@@ -312,10 +315,10 @@
 
     // ---------- Controller Organizer ----------
     function drawTree() {
-      const dot = p => ([...chg].some(k => k.startsWith(p.name + '/')) ? '<b class="chd" title="Changed from stock">*</b>' : '');
+      const dot = k0 => ([...chg].some(k => k.startsWith(k0 + '/')) ? '<b class="chd" title="Changed from stock">*</b>' : '');
       const node = (d, id, txt, ic, kids, attr, cls) => { const shut = treeShut.has(id); return `<div class="tn${cls || ''}" role="treeitem" style="--d:${d}"${kids ? ` aria-expanded="${!shut}"` : ''}><button type="button" class="tw" ${kids ? `data-tw="${id}" aria-label="${shut ? 'Open' : 'Close'} ${esc(txt)}"` : 'tabindex="-1" aria-hidden="true"'}>${kids ? (shut ? '▷' : '◢') : ''}</button><button type="button" class="tl" ${attr || (kids ? `data-tw="${id}"` : 'disabled')}><i class="ti ${ic}"></i>${txt}</button></div>${kids && !shut ? kids : ''}`; };
       const on = (k, pi, ri) => (doc.k === k && doc.pi === pi && doc.ri === ri ? ' on' : '');
-      const P1 = base.programs.map((p, pi) => node(3, 'p' + pi, esc(p.name) + dot(p), 'prg', p.routines.map((r, ri) => node(4, '', esc(r.name), 'rou', '', `data-p="${pi}" data-r="${ri}"`, on('r', pi, ri))).join(''))).join('');
+      const P1 = base.programs.map((p, pi) => node(3, 'p' + pi, esc(p.name) + dot(p.name), 'prg', p.routines.map((r, ri) => node(4, '', esc(r.name) + dot(p.name + '/' + r.name), 'rou', '', `data-p="${pi}" data-r="${ri}"`, on('r', pi, ri))).join(''))).join('');
       const drops = Object.keys(IO.DROPS).map(D => node(2, 'io' + D, D + ' remote I/O', 'net', IO.modules.map((m, i) => (m.drop === D ? node(3, '', `[${m.slot}] ${esc(m.name)} ${m.dir === 'O' ? 'Output' : 'Input'}`, 'card', '', `data-card="${i}"`) : '')).join(''))).join('');
       $('pTree').innerHTML = node(0, 'c', 'Controller RUFF_Line', 'fld', node(1, '', 'Controller Tags', 'tag', '', 'data-tags="1"', on('tags')) + node(1, '', 'Controller Fault Handler', 'fld') + node(1, '', 'Power-Up Handler', 'fld')) +
         node(0, 't', 'Tasks', 'fld', node(1, 'mt', 'MainTask', 'tsk', P1) + node(1, '', 'Unscheduled', 'fld')) +
@@ -380,7 +383,7 @@
     function drawLad() {
       const lad = $('lad'); if (!lad || !here()) return;
       const p = prog(doc.pi), r = rout(doc.pi, doc.ri), R = rows(), top = lad.scrollTop, left = lad.scrollLeft; LIVE = [];
-      let h = p.desc ? `<p class="pdesc" id="pDesc">${esc(nm(p.desc))}</p>` : '';
+      const pd = r.desc || p.desc; let h = pd ? `<p class="pdesc" id="pDesc">${esc(nm(pd))}</p>` : '';
       R.forEach(x => {
         const bad = x.edit ? x.edit.bad && x.edit.bad[0] : x.live && x.g.err, mk = bad && !x.edit?.acc ? 'e' : x.mark, c = x.live && chg.has(p.name + '/' + r.name + '/' + x.run);
         h += `<div class="rung${x.live ? '' : ' dead'}${x.edit ? ' mine' : ''}${sel && sel.key === x.key && !(sel.path && sel.path.length) ? ' sel' : ''}${c ? ' chg' : ''}${flash === x.key ? ' flash' : ''}" data-key="${x.key}"${x.live ? ` data-n="${x.run}"` : ''}>
@@ -435,7 +438,7 @@
     }
 
     // ---------- clicks on the ladder ----------
-    let lastRn = null;
+    let lastRn = null, lastSub = null;
     function pick(key, path) { sel = { key, path: path || null }; markSel(); if ($('leS')) $('leS').classList.toggle('off', key === 'end'); }
     function hit(e) {
       const rg = e.target.closest('.rung'); if (!rg) return null;
@@ -450,6 +453,8 @@
         const h = hit(e); if (!h) return; closePop();
         const was = sel && sel.key === h.key && String(sel.path || '') === String(h.path || ''), t = performance.now();
         pick(h.key, h.path);
+        const sub = h.path ? subOf(selNode()) : -1;
+        if (sub >= 0) { if (lastSub && lastSub.k === was + h.key && t - lastSub.t < 450) { lastSub = null; return openSub(sub); } lastSub = { k: 'true' + h.key, t }; lad.focus({ preventScroll: true }); return; }
         if (h.op && (was || h.op.classList.contains('q'))) return picker(h.key, h.path, +h.op.dataset.j);
         if (h.rn && h.key !== 'end') { if (lastRn && lastRn.k === h.key && t - lastRn.t < 450) { lastRn = null; return textEdit('T'); } lastRn = { k: h.key, t }; }
         lad.focus({ preventScroll: true });
@@ -540,10 +545,13 @@
       Window: () => docs.map(d => [docName(d), () => { doc = d; sel = null; ed = null; draw(); }]).concat(['-', ['Close the others', () => { docs = [doc]; draw(); }, docs.length > 1]]),
       Help: () => [['Instruction Help', () => openDoc({ k: 'help' })], ['Try it guide', () => { maximize(false); X.tryShow(true); }]]
     };
-    const selTag = () => { const n = selNode(); return n && n.type === 'ins' && n.args.length && n.args[0] !== '?' && !/^-?\d/.test(n.args[0]) ? n.args[0] : null; };
+    const selTag = () => { const n = selNode(); return n && n.type === 'ins' && n.op !== 'JSR' && n.args.length && n.args[0] !== '?' && !/^-?\d/.test(n.args[0]) ? n.args[0] : null; };
+    // the routine a JSR jumps to: double-click it, or right-click and open it
+    const subOf = n => (n && n.type === 'ins' && n.op === 'JSR' ? prog(doc.pi).routines.findIndex(r => r.name === n.args[0]) : -1);
+    const openSub = ri => { marks = null; openDoc({ k: 'r', pi: doc.pi, ri }); };
     function ctx() {
-      const n = selNode(), t = selTag(), b = t && t.split('.')[0], io = b && IO.byTag[b];
-      if (n && n.type === 'ins') return [...(n.args.length ? [['Edit Operand', () => picker(sel.key, sel.path, 0)]] : []), ...(t ? [['Toggle Bit', () => toggle(t), !!BIT[n.op]], [`Go To Cross Reference for "${b}"`, () => xref(b), true, 'Ctrl+E'], [`Monitor "${b}"`, () => { tagQ = b; tagTab = 'mon'; open.add(b); openDoc({ k: 'tags' }); }], [`Find All "${b}"`, () => find(b)]] : []), ...(io ? [['Show it in the 3D view', () => { maximize(false); X.show3D(io.dev); }]] : []), '-', ['Cut Instruction', () => copy(true)], ['Copy Instruction', () => copy()], ['Paste', paste, !!clip], ['Delete Instruction', del, true, 'Del']];
+      const n = selNode(), sub = subOf(n), t = selTag(), b = t && t.split('.')[0], io = b && IO.byTag[b];
+      if (n && n.type === 'ins') return [...(sub >= 0 ? [[`Open Routine "${n.args[0]}"`, () => openSub(sub)]] : []), ...(n.args.length ? [['Edit Operand', () => picker(sel.key, sel.path, 0)]] : []), ...(t ? [['Toggle Bit', () => toggle(t), !!BIT[n.op]], [`Go To Cross Reference for "${b}"`, () => xref(b), true, 'Ctrl+E'], [`Monitor "${b}"`, () => { tagQ = b; tagTab = 'mon'; open.add(b); openDoc({ k: 'tags' }); }], [`Find All "${b}"`, () => find(b)]] : []), ...(io ? [['Show it in the 3D view', () => { maximize(false); X.show3D(io.dev); }]] : []), '-', ['Cut Instruction', () => copy(true)], ['Copy Instruction', () => copy()], ['Paste', paste, !!clip], ['Delete Instruction', del, true, 'Del']];
       if (n) return [['Add Branch Level', () => add('LEVEL')], ['Paste', paste, !!clip], ['Delete Branch' + (n.type === 'seq' ? ' Level' : ''), del, true, 'Del']];
       const r = selRow();
       return [...MENUS.Edits().slice(0, 3), '-', ['Add Rung', () => addRung()], ['Edit Rung as Text', () => textEdit('T'), !!r], ['Edit Rung Comment', () => textEdit('C'), !!r, 'Ctrl+D'], '-', ['Cut Rung', () => copy(true), !!r], ['Copy Rung', () => copy(), !!r], ['Paste', paste, !!clip], ['Delete Rung', del, !!r, 'Del']];
@@ -551,7 +559,7 @@
 
     // ---------- operand picker: type or pick a tag ----------
     function cands(k) {
-      if (k === 'r') return prog(doc.pi).routines.filter((r, i) => i !== doc.ri).map(r => ({ v: r.name, t: 'Routine', d: '' }));
+      if (k === 'r') return prog(doc.pi).routines.filter((r, i) => i !== doc.ri).map(r => ({ v: r.name, t: 'Routine', d: nm(r.desc || '') }));
       if (k === 'p') return [];
       const out = [], T = base.tags, bool = k === 'b' || k === 'bw', num = k === 'n' || k === 'd';
       base.tagOrder.forEach(v => { const t = T[v], io = IO.byTag[v], d = descOf(v), M = P.MEMBERS[t.type];
