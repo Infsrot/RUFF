@@ -128,8 +128,8 @@
 
   // ---------- step text from the program ----------
   function stepInfo(st, step) {
-    const p = plc.prog.programs[st.pi]; let txt = '';
-    p.routines.forEach(r => r.rungs.forEach(g => {
+    let txt = '';
+    st.routines.forEach(r => r.rungs.forEach(g => {
       if (txt || !g.comment) return;
       let a = false, b = false;
       P.eachIns(g.ast, i => { if (i.op === 'EQU' && i.args[0] === st.tag && Number(i.args[1]) === step) a = true; if ((i.op === 'MOV' && i.args[1] === st.tag) || i.op === 'OTE' || i.op === 'OTL') b = true; });
@@ -211,7 +211,7 @@
   function stepList(st) {
     const k = st.pi + '|' + P.serialize(plc.prog).length; if (ui.stepsKey && ui.stepsKey[st.prog] === k) return ui.steps[st.prog];
     const set = new Set([0]);
-    plc.prog.programs[st.pi].routines.forEach(r => r.rungs.forEach(g => { if (!g.err) P.eachIns(g.ast, i => { if (i.op === 'EQU' && i.args[0] === st.tag && !isNaN(+i.args[1])) set.add(+i.args[1]); if (i.op === 'MOV' && i.args[1] === st.tag && !isNaN(+i.args[0])) set.add(+i.args[0]); }); }));
+    st.routines.forEach(r => r.rungs.forEach(g => { if (!g.err) P.eachIns(g.ast, i => { if (i.op === 'EQU' && i.args[0] === st.tag && !isNaN(+i.args[1])) set.add(+i.args[1]); if (i.op === 'MOV' && i.args[1] === st.tag && !isNaN(+i.args[0])) set.add(+i.args[0]); }); }));
     ui.steps = ui.steps || {}; ui.stepsKey = ui.stepsKey || {};
     ui.steps[st.prog] = [...set].sort((a, b) => a - b); ui.stepsKey[st.prog] = k;
     return ui.steps[st.prog];
@@ -225,11 +225,12 @@
   }
   live.seq = () => {
     if (!$('sqList')) return;
+    const idle = P.notCalled(plc.prog);
     const html = DOG.Diag.stations(plc).map((st, i) => {
       const wf = DOG.Diag.waitingFor(plc, st), flt = stationAlarm(st.pre), steps = stepList(st).slice();
       if (steps.indexOf(wf.step) < 0) steps.push(wf.step);
       const open = []; wf.rungs.forEach(g => g.conds.forEach(c => { if (!c.ok) open.push(c); }));
-      const waitTxt = !wf.rungs.length ? 'Nothing moves this step on. Check the program.' : open.length ? 'Waiting on: ' + open.map(c => c.any ? `<b>any of ${c.any.map(x => esc(x.args[0])).join(' / ')}</b>` : plainCond(c)).join('<span class="sep">, </span>') : 'All set. It moves on next scan.';
+      const waitTxt = idle.some(x => x.pi === st.pi && x.name === st.prog) ? `Nothing jumps to ${esc(st.prog)}, so it isn't running. Put its JSR back in MainRoutine.` : !wf.rungs.length ? 'Nothing moves this step on. Check the program.' : open.length ? 'Waiting on: ' + open.map(c => c.any ? `<b>any of ${c.any.map(x => esc(x.args[0])).join(' / ')}</b>` : plainCond(c)).join('<span class="sep">, </span>') : 'All set. It moves on next scan.';
       return `<div class="card sq${flt ? ' flt' : ''}" data-st="${esc(st.prog)}"><h4>${esc(st.prog)} ${i ? '' : areaFull(st.pre)}<span class="stp">step ${wf.step}</span>${flt ? ' <span class="almtag">ALARM</span>' : ''}</h4>
         <div class="track">${steps.map(n => `<span class="${n === wf.step ? 'now' : n < wf.step ? 'past' : ''}">${n}</span>`).join('')}</div>
         <div class="doing">${esc(stepInfo(st, wf.step))}</div>
@@ -275,20 +276,23 @@
   const TRY_KEY = 'dog.tryit', TRY_RUNG = 'XIC(Line_Auto)OTE(ZA_Stack_Blue);';
   let tryI = 0, tryHidden = (() => { try { return localStorage.getItem(TRY_KEY) === 'off'; } catch (e) { return false; } })();
   const mainIdx = () => Math.max(0, plc.prog.programs.findIndex(p => p.name === 'MainProgram'));
-  const myRung = () => { const r = plc.prog.programs[mainIdx()].routines[0]; return r ? r.rungs.findIndex(g => /OTE\(\s*ZA_Stack_Blue\s*\)/.test(g.text || '')) : -1; };
+  // the lamp rung goes in Line_Control, with the other stack lights. An imported program without one uses its first routine
+  const tryRi = () => Math.max(0, plc.prog.programs[mainIdx()].routines.findIndex(r => r.name === 'Line_Control'));
+  const tryRt = () => plc.prog.programs[mainIdx()].routines[tryRi()].name;
+  const myRung = () => { const r = plc.prog.programs[mainIdx()].routines[tryRi()]; return r ? r.rungs.findIndex(g => /OTE\(\s*ZA_Stack_Blue\s*\)/.test(g.text || '')) : -1; };
   const flat = t => String(t || '').replace(/\s+/g, '');
-  const mine = () => lad.st.edits.filter(e => e.pi === mainIdx() && e.ri === 0);
+  const mine = () => lad.st.edits.filter(e => e.pi === mainIdx() && e.ri === tryRi());
   const newest = () => { const L = mine().filter(e => e.kind === 'new'); return L[L.length - 1]; };
-  const inMain = () => { const d = lad.st.doc; return d.k === 'r' && d.pi === mainIdx(); };
+  const inMain = () => { const d = lad.st.doc; return d.k === 'r' && d.pi === mainIdx() && d.ri === tryRi(); };
   const ie = op => document.querySelector(`#ldEls [data-op="${op}"]`);
   const TRY = [
     { t: 'Try it: your first rung', p: ['Add one rung that turns on the blue lamp on top of the zone A stack light while the line runs in auto.',
-      'That lamp is a spare. Nothing else uses it, so this can\'t hurt the line or your score.', 'Open MainProgram, then MainRoutine, in the Controller Organizer.'],
-      go: ['Open MainRoutine', () => lad.openRoutine(mainIdx(), 0)],
-      spot: () => [$('pTree') && $('pTree').querySelector(`[data-p="${mainIdx()}"]`)],
-      done: () => inMain(), ok: 'MainRoutine is open. Press Next.' },
+      'That lamp is a spare. Nothing else uses it, so this can\'t hurt the line or your score.', 'Open Line_Control in the Controller Organizer. That\'s the routine with the stack light rungs.', 'You can also double-click its JSR in MainRoutine.'],
+      go: ['Open Line_Control', () => lad.openRoutine(mainIdx(), tryRi())],
+      spot: () => [$('pTree') && $('pTree').querySelector(`[data-p="${mainIdx()}"][data-r="${tryRi()}"]`)],
+      done: () => inMain(), get ok() { return tryRt() + ' is open. Press Next.'; } },
     { t: 'Add a rung', p: ['Click the (End) rung at the bottom, then press the Rung button on the instruction toolbar.', 'A new rung shows up with an i next to it. That means it\'s a pending edit, so the controller doesn\'t have it yet.'],
-      go: ['Scroll to it', () => { lad.openRoutine(mainIdx(), 0); const b = $('pAddEnd'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }],
+      go: ['Scroll to it', () => { lad.openRoutine(mainIdx(), tryRi()); const b = $('pAddEnd'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }],
       spot: () => [$('pAddEnd'), ie('RUNG')],
       done: () => inMain() && !!newest(), ok: 'There\'s your rung. Press Next.' },
     { t: 'Drop in the instructions', p: ['Press ⊣ ⊢ (Examine If Closed) on the toolbar, then ( ) (Output Energize). You can also drag them onto the rung and let go on a green dot.', 'Hover over a button to see what it is. On a phone, hold your finger on it.'],

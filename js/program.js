@@ -110,8 +110,28 @@ ${'%'}: MOV(${st}_Step,${st}_LastStep);`;
   const br = list => '[' + list.join(',') + ']';
 
   const PROGS = `
-PROGRAM MainProgram "Line mode, reset, stack lights"
-ROUTINE MainRoutine
+PROGRAM MainProgram "Runs the whole line. MainRoutine jumps to each section with a JSR, top to bottom, every scan."
+ROUTINE MainRoutine "The controller only scans this one by itself. Every other routine runs because a JSR here calls it."
+RC: Line mode, reset, stack lights.
+%: JSR(Line_Control);
+RC: Reads the hardwired safety circuit.
+%: JSR(Safety);
+RC: Turntable.
+%: JSR(ST1_Load);
+RC: Weld side of the turntable.
+%: JSR(ST2_Weld);
+RC: Robot arm 3 lifts the 4 welded legs off the turntable onto a pallet, then the pallet goes.
+%: JSR(ST3_Transfer);
+RC: Pallet conveyor between the zones, with a lowerator and a return under the top.
+%: JSR(CV_Conveyor);
+RC: Marriage.
+%: JSR(ST4_Marry);
+RC: Test pad.
+%: JSR(ST5_Outfeed);
+RC: Latches the alarms the HMI shows.
+%: JSR(Alarms);
+
+ROUTINE Line_Control "Line mode, reset, stack lights"
 RC: Zone A has power when its safety relay is made and the disconnect is on.
 %: XIC(ZA_Safety_OK)XIC(ZA_Disc_On)OTE(ZA_Power_OK);
 RC: Same for zone B.
@@ -136,8 +156,7 @@ RC: Zone B stack light, same idea.
 %: XIO(Line_Auto)XIO(ZB_Alarm)XIC(Flash_Bit)OTE(ZB_Stack_Amber);
 %: XIC(ZB_Alarm)OTE(ZB_Stack_Red);
 
-PROGRAM Safety "Reads the hardwired safety circuit. The safety relays do the stopping, this only reports it."
-ROUTINE MainRoutine
+ROUTINE Safety "Reads the hardwired safety circuit. The safety relays do the stopping, this only reports it."
 RC: Gate open on zone A. Latches until the gate is shut and reset is pressed.
 %: XIO(ZA_Gate_Closed)OTL(ALM_ZA_Gate);
 RC: Gate open on zone B.
@@ -147,8 +166,7 @@ RC: Zone A disconnect off, the zone is locked out or someone turned it off.
 RC: Zone B disconnect off.
 %: XIO(ZB_Disc_On)OTL(ALM_ZB_LOTO);
 
-PROGRAM ST1_Load "Turntable. The robot dog loads 4 legs on the front side and presses both start buttons, then the table turns 180 to the weld side."
-ROUTINE MainRoutine
+ROUTINE ST1_Load "Turntable. The robot dog loads 4 legs on the front side and presses both start buttons, then the table turns 180 to the weld side."
 RC: All four legs down in the load nest.
 %: XIC(ST1_Leg1_Seated)XIC(ST1_Leg2_Seated)XIC(ST1_Leg3_Seated)XIC(ST1_Leg4_Seated)OTE(ST1_AllSeated);
 RC: ST1 may run: auto, zone A powered, no ST1 alarm.
@@ -181,8 +199,7 @@ RC: Start pressed, but a leg still isn't seated after 3 s.
 RC: Curtain blocked for 5 s with a start waiting.
 %: XIC(ST1_Run)XIC(ST1_StartReq)XIO(ST1_LC_Clear)EQU(ST1_Step,0)TON(ST1_LCTO,5000,0);
 
-PROGRAM ST2_Weld "Weld side of the turntable. Robot arm 1 and Robot arm 2 weld the knee bracket on 2 legs each."
-ROUTINE MainRoutine
+ROUTINE ST2_Weld "Weld side of the turntable. Robot arm 1 and Robot arm 2 weld the knee bracket on 2 legs each."
 RC: ST2 may run.
 %: XIC(Line_Auto)XIC(ZA_Power_OK)XIO(ALM_ST2_TO)XIO(ALM_Arm1)XIO(ALM_Arm2)OTE(ST2_Run);
 RC: Step 0 to 10. Fresh legs on the weld side, table locked and not moving, both robots home.
@@ -197,8 +214,7 @@ RC: Step 20 to 0. Legs are welded, hand them to ST3.
 %: EQU(ST2_Step,20)[OTU(TT_Back_Loaded),OTL(TT_Back_Welded),MOV(0,ST2_Step)];
 ${stepTimer('ST2', 30000)}
 
-PROGRAM ST3_Transfer "Robot arm 3 lifts the 4 welded legs off the turntable onto a pallet, then the pallet goes."
-ROUTINE MainRoutine
+ROUTINE ST3_Transfer "Robot arm 3 lifts the 4 welded legs off the turntable onto a pallet, then the pallet goes."
 RC: ST3 may run.
 %: XIC(Line_Auto)XIC(ZA_Power_OK)XIO(ALM_ST3_TO)XIO(ALM_ST3_Nest)XIO(ALM_ST3_Pal)XIO(ALM_Arm3)OTE(ST3_Run);
 RC: Step 0 to 10. Welded legs waiting, table still, pallet at the stop, Robot arm 3 home.
@@ -224,15 +240,13 @@ RC: Step 30 to 0. Pallet gone.
 %: XIC(ST3_Run)EQU(ST3_Step,30)XIO(ST3_Pal_Pres)MOV(0,ST3_Step);
 ${stepTimer('ST3', 20000)}
 
-PROGRAM CV_Conveyor "Pallet conveyor between the zones, with a lowerator and a return under the top."
-ROUTINE MainRoutine
+ROUTINE CV_Conveyor "Pallet conveyor between the zones, with a lowerator and a return under the top."
 RC: Conveyor runs in auto unless it has jammed or tripped.
 %: XIC(Line_Auto)XIC(CV_OL_OK)XIO(ALM_CV_PE)XIO(ALM_CV_OL)OTE(CV_Run);
 RC: A pallet takes about a second to pass the conveyor eye. Six seconds blocked means a jam.
 %: XIC(CV_Run)XIC(CV_PE_Mid)TON(CV_PE_TO,6000,0);
 
-PROGRAM ST4_Marry "Marriage. Robot arms 4 and 5 hold the legs at the hips. The bolt feeders blow bolts up to Robot arms 6 and 7, and they drive 2 bolts per hip."
-ROUTINE MainRoutine
+ROUTINE ST4_Marry "Marriage. Robot arms 4 and 5 hold the legs at the hips. The bolt feeders blow bolts up to Robot arms 6 and 7, and they drive 2 bolts per hip."
 RC: All four legs in place on the pallet.
 %: XIC(ST4_Leg1_OnPal)XIC(ST4_Leg2_OnPal)XIC(ST4_Leg3_OnPal)XIC(ST4_Leg4_OnPal)OTE(ST4_AllLegs);
 RC: Any leg on the pallet.
@@ -293,8 +307,7 @@ RC: Body conveyor runs in auto. Bodies queue at the nest stop.
 %: XIC(Line_Auto)XIC(ZB_Power_OK)OTE(BC_Run);
 ${stepTimer('ST4', 15000)}
 
-PROGRAM ST5_Outfeed "Test pad. The new dog powers up, stands, takes a few steps, then walks to the new hire line."
-ROUTINE MainRoutine
+ROUTINE ST5_Outfeed "Test pad. The new dog powers up, stands, takes a few steps, then walks to the new hire line."
 RC: ST5 may run.
 %: XIC(Line_Auto)XIO(ALM_ST5_TO)OTE(ST5_Run);
 RC: Step 0 to 10. A finished dog is at the pad.
@@ -309,8 +322,7 @@ RC: Step 20 to 0. Dog left the pad. Count it.
 %: XIC(ST5_Run)EQU(ST5_Step,20)XIO(ST5_Dog_Pres)[CTU(Dogs_Built,?,?),MOV(0,ST5_Step)];
 ${stepTimer('ST5', 20000)}
 
-PROGRAM Alarms "Latches the alarms the HMI shows. An alarm tag's description is its HMI text."
-ROUTINE MainRoutine
+ROUTINE Alarms "Latches the alarms the HMI shows. An alarm tag's description is its HMI text."
 RC: Step timeouts and sequence checks.
 %: [XIC(ST1_TO.DN),XIC(ST1_HomeTO.DN)]OTL(ALM_ST1_Index);
 %: XIC(ST1_SeatTO.DN)OTL(ALM_ST1_Seat);

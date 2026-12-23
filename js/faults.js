@@ -15,18 +15,20 @@
 
   // ---------- diagnostics: read the program the way a tech would ----------
   const Diag = {
-    // station sequences: programs that have a <prefix>_Step DINT tag
+    // station sequences: routines with a <prefix>_Step DINT tag (or a program, in an imported file that has one per station)
     stations(plc) {
-      return plc.prog.programs.map((p, pi) => {
-        const pre = p.name.split('_')[0], tag = pre + '_Step';
-        return plc.prog.tags[tag] && plc.prog.tags[tag].type === 'DINT' ? { pi, prog: p.name, pre, tag, desc: p.desc } : null;
-      }).filter(Boolean);
+      const out = [];
+      plc.prog.programs.forEach((p, pi) => p.routines.forEach(r => {
+        const main = r.name === 'MainRoutine', prog = main ? p.name : r.name, pre = prog.split('_')[0], tag = pre + '_Step';
+        if (plc.prog.tags[tag] && plc.prog.tags[tag].type === 'DINT' && !out.some(s => s.tag === tag)) out.push({ pi, prog, pre, tag, desc: r.desc || p.desc, routines: main ? p.routines : [r] });
+      }));
+      return out;
     },
     // what the current step is waiting for: transition rungs for this step and their open conditions
     waitingFor(plc, st) {
-      const step = plc.get(st.tag), p = plc.prog.programs[st.pi], out = [];
+      const step = plc.get(st.tag), out = [];
       const isStepCmp = (ins, n) => ins.op === 'EQU' && ins.args[0] === st.tag && Number(ins.args[1]) === n;
-      p.routines.forEach(r => r.rungs.forEach((g, n) => {
+      st.routines.forEach(r => r.rungs.forEach((g, n) => {
         if (g.err) return;
         let hasStep = false, moves = false; const conds = [];
         const walk = (node, inBr) => {

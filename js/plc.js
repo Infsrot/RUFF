@@ -178,7 +178,7 @@
   // the program the controller should run right now
   function applyEdits(base, edits, testing) {
     const p = { tags: base.tags, tagOrder: base.tagOrder, programs: base.programs.map((pr, pi) => ({ name: pr.name, desc: pr.desc,
-      routines: pr.routines.map((r, ri) => ({ name: r.name, rungs: editRows(r.rungs, edits.filter(e => e.pi === pi && e.ri === ri), testing).filter(x => x.live).map(x => ({ text: x.g.text, comment: x.g.comment || '' })) })) })) };
+      routines: pr.routines.map((r, ri) => ({ name: r.name, desc: r.desc, rungs: editRows(r.rungs, edits.filter(e => e.pi === pi && e.ri === ri), testing).filter(x => x.live).map(x => ({ text: x.g.text, comment: x.g.comment || '' })) })) })) };
     return clone(p);
   }
 
@@ -191,6 +191,28 @@
   const migrate = text => String(text).replace(/(^|[^A-Za-z0-9])ST([1-5])0(?=_|\b)/g, '$1ST$2')
     .replace(/(^|[^\w-])(R1|R2|G1|G2|G3|B1|B2)(?=_BoltAtNose\b|[^\w-]|$)/gm, (m, a, k) => a + ARMS[k])
     .replace(/\bALM_(R1|R2|G1|G2|G3|B1|B2)\b/g, (m, k) => 'ALM_' + ARMS[k]);
+  // Round 14: every section used to be its own program with its own MainRoutine. Now they're routines under one
+  // MainProgram, and its MainRoutine calls them with JSRs in the same order, so an old save scans exactly the same.
+  const SECTIONS = ['Safety', 'ST1_Load', 'ST2_Weld', 'ST3_Transfer', 'CV_Conveyor', 'ST4_Marry', 'ST5_Outfeed', 'Alarms'];
+  function foldPrograms(prog) {
+    const L = prog.programs;
+    if (L.length < 2 || L[0].name !== 'MainProgram' || !L.slice(1).every(p => SECTIONS.includes(p.name)) || !L.every(p => p.routines.length === 1 && p.routines[0].name === 'MainRoutine')) return prog;
+    const subs = L.map((p, i) => ({ name: i ? p.name : 'Line_Control', desc: p.desc, rungs: p.routines[0].rungs }));
+    const main = { name: 'MainRoutine', desc: 'The controller only scans this one by itself. Every other routine runs because a JSR here calls it.',
+      rungs: subs.map(r => { const ast = parseRung('JSR(' + r.name + ');'); return { text: rungText(ast), comment: r.desc.split('. ')[0].replace(/\.$/, '') + '.', ast }; }) };
+    prog.programs = [{ name: 'MainProgram', desc: 'Runs the whole line. MainRoutine jumps to each section with a JSR, top to bottom, every scan.', routines: [main].concat(subs) }];
+    return prog;
+  }
+  // routines nothing jumps to. They never get scanned, so their outputs freeze the way they were
+  function notCalled(prog) {
+    const out = [];
+    prog.programs.forEach((p, pi) => {
+      const seen = new Set(), go = r => { if (!r || seen.has(r)) return; seen.add(r); r.rungs.forEach(g => { if (!g.err) eachIns(g.ast, i => { if (i.op === 'JSR') go(p.routines.find(x => x.name === i.args[0])); }); }); };
+      go(p.routines.find(x => x.name === 'MainRoutine') || p.routines[0]);
+      p.routines.forEach(r => { if (!seen.has(r)) out.push({ pi, name: r.name }); });
+    });
+    return out;
+  }
   function parseProgram(text) {
     const lines = migrate(text).replace(/\r/g, '').split('\n');
     const prog = { tags: {}, tagOrder: [], programs: [] };
@@ -214,9 +236,9 @@
         prog.tagOrder.push(m[1]);
       } else if ((m = /^PROGRAM\s+(\w+)(?:\s+"(.*)")?$/.exec(L))) {
         cur = { name: m[1], desc: m[2] || '', routines: [] }; prog.programs.push(cur); rout = null;
-      } else if ((m = /^ROUTINE\s+(\w+)$/.exec(L))) {
+      } else if ((m = /^ROUTINE\s+(\w+)(?:\s+"(.*)")?$/.exec(L))) {
         if (!cur) fail(n, 'ROUTINE before any PROGRAM');
-        rout = { name: m[1], rungs: [] }; cur.routines.push(rout);
+        rout = { name: m[1], desc: m[2] || '', rungs: [] }; cur.routines.push(rout);
       } else if ((m = /^RC:\s?(.*)$/.exec(L))) {
         pend.push(m[1]);
       } else if ((m = /^(\d+)\s*:\s*(.*)$/.exec(L))) {
@@ -229,7 +251,7 @@
     });
     if (!seen) throw new Error('Line 1: file is empty');
     if (!prog.programs.length) throw new Error('No PROGRAM found in the file');
-    return prog;
+    return foldPrograms(prog);
   }
   function serialize(prog) {
     const o = ['DOG PROGRAM v1'];
@@ -241,7 +263,7 @@
     prog.programs.forEach(p => {
       o.push('', 'PROGRAM ' + p.name + ' ' + q(p.desc));
       p.routines.forEach(r => {
-        o.push('ROUTINE ' + r.name);
+        o.push('ROUTINE ' + r.name + (r.desc ? ' ' + q(r.desc) : ''));
         r.rungs.forEach((g, n) => { if (g.comment) o.push('RC: ' + g.comment.replace(/\n/g, ' ')); o.push(n + ': ' + g.text); });
       });
     });
@@ -456,11 +478,13 @@
       this.scans++;
     }
     runRoutine(pi, r, depth) {
-      if (depth > 8) return;
+      if (depth > 8 || r.busy) return; // busy: a routine that jumps back into itself would scan forever
+      r.busy = true;
       r.rungs.forEach(g => {
         if (g.err) { g.out = false; return; }
         g.out = this.seq(g.ast, true, pi, depth);
       });
+      r.busy = false;
     }
     seq(n, rc, pi, depth) {
       for (const it of n.items) {
@@ -560,5 +584,5 @@
     }
   }
 
-  DOG.PLC = { TYPES, MEMBERS, INS, NEWER, IOADDR, migrate, parseRung, rungText, fmt, eachIns, nodeAt, newIns, insertAt, removeAt, moveTo, pathOf, editRows, applyEdits, parseProgram, serialize, clone, compare, Controller };
+  DOG.PLC = { TYPES, MEMBERS, INS, NEWER, IOADDR, migrate, parseRung, rungText, fmt, eachIns, nodeAt, newIns, insertAt, removeAt, moveTo, pathOf, editRows, applyEdits, parseProgram, notCalled, serialize, clone, compare, Controller };
 })(typeof window !== 'undefined' ? window : globalThis);
